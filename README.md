@@ -4,7 +4,14 @@ A macOS notch companion that reacts to Claude Code and Codex activity in real-ti
 
 [![Download for macOS](assets/download-macos.svg)][dmg]
 
-https://github.com/user-attachments/assets/e417bd40-cae8-47c0-998a-905166cf3513
+## Demo
+
+Classic Notch (v1.3.2) and the Native Dynamic Island preview, side by side.
+
+https://github.com/user-attachments/assets/ee6f0746-90bd-4fe0-9e03-9d229191acea
+
+The video uses sample session and usage data, with composited island motion
+and a Clock Live Activity exchange. The download above is the classic release.
 
 ## What it does
 
