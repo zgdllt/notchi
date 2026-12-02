@@ -51,6 +51,7 @@ final class NotchPanelManager {
     private var pendingHoverCollapseTask: Task<Void, Never>?
     private var hasCursorEnteredExpandedPanel = false
     private var mouseDownMonitor: EventMonitor?
+    private var isPresentationActive = true
 
     private(set) var isExpanded = false
     private(set) var isPinned = false
@@ -223,6 +224,7 @@ final class NotchPanelManager {
     }
 
     func toggle() {
+        guard isPresentationActive else { return }
         if isExpanded {
             collapse()
         } else {
@@ -315,6 +317,7 @@ final class NotchPanelManager {
     }
 
     private func setupEventMonitors() {
+        guard mouseDownMonitor == nil else { return }
         mouseDownMonitor = EventMonitor(mask: .leftMouseDown) { [weak self] event in
             let location = Self.screenLocation(from: event)
             Task { @MainActor in
@@ -322,6 +325,20 @@ final class NotchPanelManager {
             }
         }
         mouseDownMonitor?.start()
+    }
+
+    func resumePresentation() {
+        isPresentationActive = true
+        setupEventMonitors()
+    }
+
+    func suspendPresentation() {
+        isPresentationActive = false
+        mouseDownMonitor?.stop()
+        mouseDownMonitor = nil
+        collapse()
+        cancelPendingHoverExitTask()
+        setCollapsedHovered(false)
     }
 
     private static func screenLocation(from event: NSEvent) -> CGPoint {
@@ -335,6 +352,7 @@ final class NotchPanelManager {
     }
 
     private func handleMouseDown(at location: CGPoint) {
+        guard isPresentationActive else { return }
         if isExpanded {
             if !isPinned && !panelRect.contains(location) {
                 collapse()

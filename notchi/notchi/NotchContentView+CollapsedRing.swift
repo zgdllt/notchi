@@ -42,10 +42,7 @@ extension NotchContentView {
         )?.usagePercentage
     }
 
-    enum CollapsedRingContent: Equatable {
-        case percentage(Int)
-        case unlimited
-    }
+    typealias CollapsedRingContent = UsageRingView.Content
 
     static func collapsedRingContent(
         isUsageEnabled: Bool,

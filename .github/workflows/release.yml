@@ -14,19 +14,38 @@ permissions:
 
 jobs:
   release:
-    runs-on: macos-15
+    runs-on: ${{ vars.NOTCHI_RELEASE_RUNNER || 'xcode-27' }}
     timeout-minutes: 90
     env:
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      DEVELOPER_DIR: ${{ vars.NOTCHI_RELEASE_DEVELOPER_DIR }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Show Xcode version
+      - name: Select an Xcode that supports both display modes
         run: |
+          if [[ -n "$DEVELOPER_DIR" ]]; then
+            bash scripts/verify-dual-mode.sh --toolchain
+          else
+            for xcode in /Applications/Xcode*.app; do
+              candidate="$xcode/Contents/Developer"
+              if DEVELOPER_DIR="$candidate" bash scripts/verify-dual-mode.sh --toolchain >/dev/null 2>&1; then
+                DEVELOPER_DIR="$candidate"
+                break
+              fi
+            done
+            if [[ -z "$DEVELOPER_DIR" ]]; then
+              echo "::error::No full Xcode with the macOS 27.3+ SDK and App Intents tools. Configure NOTCHI_RELEASE_RUNNER and NOTCHI_RELEASE_DEVELOPER_DIR, or wait for a compatible hosted image."
+              exit 1
+            fi
+          fi
           echo "DEVELOPER_DIR=$DEVELOPER_DIR"
-          xcodebuild -version
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          DEVELOPER_DIR="$DEVELOPER_DIR" xcodebuild -version
           xcrun swift --version
+
+      - name: Test with the release SDK
+        run: ./scripts/test.sh all
 
       - name: Extract version from tag
         id: version
@@ -152,6 +171,7 @@ jobs:
             -scheme notchi \
             -configuration Release \
             -archivePath $RUNNER_TEMP/notchi.xcarchive \
+            ARCHS="arm64 x86_64" \
             CODE_SIGN_STYLE=Manual \
             CODE_SIGN_IDENTITY="Developer ID Application" \
             DEVELOPMENT_TEAM=SXT98GH5HN
@@ -165,6 +185,9 @@ jobs:
             -archivePath $RUNNER_TEMP/notchi.xcarchive \
             -exportOptionsPlist $RUNNER_TEMP/export.plist \
             -exportPath $RUNNER_TEMP/export
+
+      - name: Verify both display modes are packaged
+        run: bash scripts/verify-dual-mode.sh "$RUNNER_TEMP/export/Notchi.app"
 
       - name: Notarize and staple
         env:

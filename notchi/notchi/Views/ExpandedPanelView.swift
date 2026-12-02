@@ -608,24 +608,26 @@ struct ExpandedPanelView: View {
                                     }
                                 }
 
-                                let questions = effectiveSession?.pendingQuestions ?? []
-                                if !questions.isEmpty {
-                                    let questionProvider = effectiveSession?.provider ?? .claude
-                                    let submitAnswers: (([Int: Int], [Int: String]) -> Bool)? =
-                                        effectiveSession?.pendingQuestionResponseContext == nil ? nil : { selectedOptionIndexesByQuestion, customAnswersByQuestion in
-                                            guard let sessionKey = effectiveSession?.sessionKey else { return false }
-                                            return sessionStore.answerPendingQuestions(
+                                if let session = effectiveSession, !session.pendingQuestions.isEmpty {
+                                    let requestID = session.pendingQuestionResponseContext?.requestId
+                                    let sessionKey = session.sessionKey
+                                    let submitAnswers: (([Int: Int], [Int: String]) -> Bool)? = requestID.map { requestID in
+                                        { selectedOptionIndexesByQuestion, customAnswersByQuestion in
+                                            sessionStore.answerPendingQuestions(
                                                 in: sessionKey,
                                                 selectedOptionIndexesByQuestion: selectedOptionIndexesByQuestion,
-                                                customAnswersByQuestion: customAnswersByQuestion
+                                                customAnswersByQuestion: customAnswersByQuestion,
+                                                matchingRequestID: requestID
                                             )
                                         }
+                                    }
                                     QuestionPromptView(
-                                        questions: questions,
-                                        provider: questionProvider,
-                                        responseHint: Self.questionResponseHint(for: effectiveSession),
+                                        questions: session.pendingQuestions,
+                                        provider: session.provider,
+                                        responseHint: Self.questionResponseHint(for: session),
                                         onSubmitAnswers: submitAnswers
                                     )
+                                    .id(requestID ?? session.id)
                                     .id("question-prompt")
                                 }
                             }
@@ -640,10 +642,17 @@ struct ExpandedPanelView: View {
                             }
                         }
                         .onChange(of: activityItems.last?.id) { _, newId in
-                            if let id = newId {
+                            if effectiveSession?.pendingQuestions.isEmpty == false {
+                                scrollToQuestionPrompt(proxy: proxy)
+                            } else if let id = newId {
                                 withAnimation(.easeOut(duration: 0.2)) {
                                     proxy.scrollTo(id, anchor: .bottom)
                                 }
+                            }
+                        }
+                        .onChange(of: effectiveSession?.pendingQuestionResponseContext?.requestId) { _, _ in
+                            if effectiveSession?.pendingQuestions.isEmpty == false {
+                                scrollToQuestionPrompt(proxy: proxy)
                             }
                         }
                         .onChange(of: effectiveSession?.pendingQuestions.count) { _, count in
@@ -652,6 +661,7 @@ struct ExpandedPanelView: View {
                             }
                         }
                     }
+                    .id(effectiveSession?.islandID)
 
                 }
                 .transition(.opacity)

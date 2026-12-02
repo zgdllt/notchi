@@ -1,4 +1,5 @@
 import Foundation
+import os
 import os.log
 
 nonisolated private let integrationLogger = Logger(subsystem: "com.ruban.notchi", category: "IntegrationCoordinator")
@@ -19,6 +20,7 @@ nonisolated final class IntegrationCoordinator: @unchecked Sendable {
     )
     private var eventContinuation: AsyncStream<HookEvent>.Continuation?
     private var eventDeliveryTask: Task<Void, Never>?
+    private let handlesClaudePrompts = OSAllocatedUnfairLock(initialState: false)
 
     private let hooksEnabledPreference: @Sendable (AgentProvider) -> Bool
     private let setHooksEnabledPreference: @Sendable (Bool, AgentProvider) -> Void
@@ -91,20 +93,34 @@ nonisolated final class IntegrationCoordinator: @unchecked Sendable {
         AgentProvider.allCases.contains { isInstalled(for: $0) }
     }
 
+    func setHandlesClaudePrompts(_ enabled: Bool) {
+        handlesClaudePrompts.withLock { current in
+            guard current != enabled else { return }
+            current = enabled
+            if !enabled { HookInteractionResponseBroker.shared.abandonAllWaits() }
+        }
+    }
+
     func start(onEvent: @escaping @MainActor (HookEvent) -> Void) {
         startEventDeliveryIfNeeded(onEvent: onEvent)
 
         eventSource.start { [weak self] envelope in
             guard let self else { return nil }
-            guard let event = self.normalize(envelope) else {
+            guard var event = self.normalize(envelope) else {
                 integrationLogger.warning(
                     "Dropped unsupported \(envelope.provider.rawValue, privacy: .public) hook event: \(envelope.event, privacy: .public)"
                 )
                 return nil
             }
 
-            if let requestId = event.interactionRequestId {
-                HookInteractionResponseBroker.shared.registerRequest(requestId)
+            if let requestID = event.interactionRequestId {
+                // Serialize registration with mode changes so no waiter is left
+                // without controls. EOF lets Claude present its own prompt.
+                let registered = self.handlesClaudePrompts.withLock { enabled in
+                    if enabled { HookInteractionResponseBroker.shared.registerRequest(requestID) }
+                    return enabled
+                }
+                if !registered { event.interactionRequestId = nil }
             }
             self.enqueue(event)
             guard let requestId = event.interactionRequestId else { return nil }
@@ -137,6 +153,11 @@ nonisolated final class IntegrationCoordinator: @unchecked Sendable {
             eventDeliveryTask = Task { [eventStream] in
                 for await event in eventStream {
                     await MainActor.run {
+                        var event = event
+                        if let requestID = event.interactionRequestId,
+                           !HookInteractionResponseBroker.shared.acceptsResponse(for: requestID) {
+                            event.interactionRequestId = nil
+                        }
                         onEvent(event)
                     }
                 }

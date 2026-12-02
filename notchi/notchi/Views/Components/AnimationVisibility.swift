@@ -18,6 +18,7 @@ final class AnimationVisibility {
     var isPaused: Bool { isDisplayAsleep || isPanelOccluded }
 
     private var isWindowVisible: @MainActor (NSWindow) -> Bool = AnimationVisibility.isOnScreen
+    private var observers: [(NotificationCenter, NSObjectProtocol)] = []
 
     func start(
         observing panel: NSWindow,
@@ -25,24 +26,25 @@ final class AnimationVisibility {
         notificationCenter: NotificationCenter = .default,
         isWindowVisible: @escaping @MainActor (NSWindow) -> Bool = AnimationVisibility.isOnScreen
     ) {
+        stop()
         self.isWindowVisible = isWindowVisible
         updateOcclusion(of: panel)
 
-        workspaceNotificationCenter.addObserver(
+        let sleep = workspaceNotificationCenter.addObserver(
             forName: NSWorkspace.screensDidSleepNotification,
             object: nil,
             queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.isDisplayAsleep = true }
         }
-        workspaceNotificationCenter.addObserver(
+        let wake = workspaceNotificationCenter.addObserver(
             forName: NSWorkspace.screensDidWakeNotification,
             object: nil,
             queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.isDisplayAsleep = false }
         }
-        notificationCenter.addObserver(
+        let occlusion = notificationCenter.addObserver(
             forName: NSWindow.didChangeOcclusionStateNotification,
             object: panel,
             queue: .main
@@ -52,6 +54,15 @@ final class AnimationVisibility {
                 self?.updateOcclusion(of: panel)
             }
         }
+        observers = [(workspaceNotificationCenter, sleep), (workspaceNotificationCenter, wake),
+                     (notificationCenter, occlusion)]
+    }
+
+    func stop() {
+        for (center, observer) in observers { center.removeObserver(observer) }
+        observers.removeAll()
+        isDisplayAsleep = false
+        isPanelOccluded = true
     }
 
     private static func isOnScreen(_ window: NSWindow) -> Bool {

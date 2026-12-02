@@ -3542,6 +3542,15 @@
         }
       }
     },
+    "Classic Notch" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "従来のノッチ" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "기존 노치" } },
+        "vi" : { "stringUnit" : { "state" : "translated", "value" : "Tai thỏ cổ điển" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "传统刘海" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "傳統瀏海" } }
+      }
+    },
     "Claude authentication needs attention." : {
       "localizations" : {
         "ja" : {
@@ -4439,6 +4448,33 @@
             "value" : "Devin 吉祥物"
           }
         }
+      }
+    },
+    "Display Mode" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "表示モード" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "표시 모드" } },
+        "vi" : { "stringUnit" : { "state" : "translated", "value" : "Chế độ hiển thị" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "显示模式" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "顯示模式" } }
+      }
+    },
+    "Disable %@ Hooks" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@ のフックを無効にする" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "%@ 훅 끄기" } },
+        "vi" : { "stringUnit" : { "state" : "translated", "value" : "Tắt hook %@" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "停用 %@ Hook" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "停用 %@ Hook" } }
+      }
+    },
+    "Disable Hooks: %@" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "フックを無効にする：%@" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "훅 끄기: %@" } },
+        "vi" : { "stringUnit" : { "state" : "translated", "value" : "Tắt hook: %@" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "停用 Hook：%@" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "停用 Hook：%@" } }
       }
     },
     "Disabled in Codex" : {
@@ -5370,6 +5406,15 @@
         }
       }
     },
+    "Installed Hooks" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "インストール済みのフック" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "설치된 훅" } },
+        "vi" : { "stringUnit" : { "state" : "translated", "value" : "Hook đã cài đặt" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已安装的 Hook" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "已安裝的 Hook" } }
+      }
+    },
     "Island Background" : {
       "localizations" : {
         "en" : {
@@ -5442,6 +5487,24 @@
             "value" : "大"
           }
         }
+      }
+    },
+    "Island Settings" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "アイランド設定" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "아일랜드 설정" } },
+        "vi" : { "stringUnit" : { "state" : "translated", "value" : "Cài đặt Dynamic Island" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "灵动岛设置" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "動態島設定" } }
+      }
+    },
+    "Island Usage" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "アイランドの使用量" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "아일랜드에서 사용량 보기" } },
+        "vi" : { "stringUnit" : { "state" : "translated", "value" : "Xem mức sử dụng trên Dynamic Island" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "在灵动岛查看用量" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "在動態島查看用量" } }
       }
     },
     "Latest Session Mascot" : {
@@ -5753,6 +5816,15 @@
             "value" : "靜音"
           }
         }
+      }
+    },
+    "Native Island" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "Dynamic Island" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "다이내믹 아일랜드" } },
+        "vi" : { "stringUnit" : { "state" : "translated", "value" : "Dynamic Island" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "原生灵动岛" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "原生動態島" } }
       }
     },
     "Needs Approval" : {
@@ -6095,6 +6167,24 @@
             "value" : "未驗證"
           }
         }
+      }
+    },
+    "Live Activities Off" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ライブアクティビティはオフ" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "실시간 현황 꺼짐" } },
+        "vi" : { "stringUnit" : { "state" : "translated", "value" : "Hoạt động trực tiếp đã tắt" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "实时活动已关闭" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "即時動態已關閉" } }
+      }
+    },
+    "Notchi: Needs Attention" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "Notchi：確認が必要" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "Notchi: 확인 필요" } },
+        "vi" : { "stringUnit" : { "state" : "translated", "value" : "Notchi: Cần chú ý" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "Notchi：有待处理的会话" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "Notchi：有待處理的工作階段" } }
       }
     },
     "Notch Left" : {
@@ -7236,6 +7326,15 @@
         }
       }
     },
+    "Reconnect Claude Usage" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "Claude の使用量に再接続" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "Claude 사용량 다시 연결" } },
+        "vi" : { "stringUnit" : { "state" : "translated", "value" : "Kết nối lại dữ liệu sử dụng Claude" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "重新连接 Claude 用量" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "重新連接 Claude 用量" } }
+      }
+    },
     "Retry" : {
       "localizations" : {
         "ja" : {
@@ -7302,6 +7401,15 @@
             "value" : "審查"
           }
         }
+      }
+    },
+    "Retry Start Island" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "アイランドの起動を再試行" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "아일랜드 시작 재시도" } },
+        "vi" : { "stringUnit" : { "state" : "translated", "value" : "Thử mở lại Dynamic Island" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "重试开启灵动岛" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "重試開啟動態島" } }
       }
     },
     "Run **/hooks** and approve all 3 Notchi hooks" : {
@@ -7547,6 +7655,15 @@
             "value" : "需設定"
           }
         }
+      }
+    },
+    "Show Conversation in Island" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "アイランドで会話を表示" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "아일랜드에 대화 표시" } },
+        "vi" : { "stringUnit" : { "state" : "translated", "value" : "Hiện hội thoại trên Dynamic Island" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "在灵动岛显示对话" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "在動態島顯示對話" } }
       }
     },
     "Show Git Branch & PR" : {
@@ -7897,6 +8014,15 @@
             "value" : "在 GitHub 上加星標"
           }
         }
+      }
+    },
+    "Show Usage in Island" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "アイランドで使用量を表示" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "아일랜드에 사용량 표시" } },
+        "vi" : { "stringUnit" : { "state" : "translated", "value" : "Hiện mức sử dụng trên Dynamic Island" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "在灵动岛显示用量" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "在動態島顯示用量" } }
       }
     },
     "Start a session to track usage" : {
@@ -8278,6 +8404,24 @@
             "value" : "今日 Token"
           }
         }
+      }
+    },
+    "Start Island" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "アイランドを開始" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "아일랜드 시작" } },
+        "vi" : { "stringUnit" : { "state" : "translated", "value" : "Mở Dynamic Island" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "开启灵动岛" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "開啟動態島" } }
+      }
+    },
+    "Stop Island" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "アイランドを終了" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "아일랜드 종료" } },
+        "vi" : { "stringUnit" : { "state" : "translated", "value" : "Đóng Dynamic Island" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "关闭灵动岛" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "關閉動態島" } }
       }
     },
     "Toggle Panel" : {

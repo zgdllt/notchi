@@ -31,6 +31,13 @@ nonisolated struct SessionEvent: Identifiable {
     var status: ToolStatus
     let toolUseId: String?
     let description: String?
+    var fileName: String? = nil
+
+    static func displayFileName(tool: String?, toolInput: [String: Any]?) -> String? {
+        guard tool == "Read" || tool == "Write" || tool == "Edit",
+              let path = toolInput?["file_path"] as? String, !path.isEmpty else { return nil }
+        return (path as NSString).lastPathComponent
+    }
 }
 
 extension SessionEvent {

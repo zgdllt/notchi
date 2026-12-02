@@ -87,6 +87,92 @@ final class AgentProviderAdapterTests: XCTestCase {
         XCTAssertEqual(deliveredPrompts, ["one", "two", "three"])
     }
 
+    @MainActor
+    func testIntegrationCoordinatorCanLeavePermissionPromptsInClaude() async throws {
+        let rawID = UUID().uuidString
+        let envelope = try JSONDecoder().decode(AgentHookEnvelope.self, from: Data("""
+        {"session_id":"\(rawID)","cwd":"/tmp","event":"PermissionRequest",
+         "status":"waiting_for_input","tool":"Bash","tool_use_id":"tool-island-approval","interactive":true}
+        """.utf8))
+        let requestID = try XCTUnwrap(ClaudeProviderAdapter().normalize(envelope)?.interactionRequestId)
+        let eventSource = TestAgentHookEventSource()
+        let coordinator = IntegrationCoordinator(eventSource: eventSource, adapters: [ClaudeProviderAdapter()])
+        defer {
+            HookInteractionResponseBroker.shared.abandonWait(requestId: requestID)
+            coordinator.stop()
+        }
+
+        let received = expectation(description: "Delivered Claude permission event")
+        coordinator.start { event in
+            XCTAssertEqual(event.event, .permissionRequest)
+            XCTAssertNil(event.interactionRequestId)
+            received.fulfill()
+        }
+        let returned = expectation(description: "Claude hook returned without waiting for Notchi")
+        let reply = Task.detached {
+            defer { returned.fulfill() }
+            return try eventSource.emit(envelope)
+        }
+        guard await XCTWaiter.fulfillment(of: [received, returned], timeout: 1) == .completed else {
+            XCTFail("The native presentation must deliver the event without blocking Claude.")
+            return
+        }
+        let response = try await reply.value
+        XCTAssertNil(response)
+    }
+
+    @MainActor
+    func testSwitchToNativeIslandReleasesInFlightClaudePrompt() async throws {
+        let rawID = UUID().uuidString
+        let envelope = try JSONDecoder().decode(AgentHookEnvelope.self, from: Data("""
+        {"session_id":"\(rawID)","cwd":"/tmp","event":"PermissionRequest",
+         "status":"waiting_for_input","tool":"Bash","tool_use_id":"tool-switch","interactive":true}
+        """.utf8))
+        let store = SessionStore.shared
+        let normalized = try XCTUnwrap(ClaudeProviderAdapter().normalize(envelope))
+        let requestID = try XCTUnwrap(normalized.interactionRequestId)
+        let eventSource = TestAgentHookEventSource()
+        let coordinator = IntegrationCoordinator(eventSource: eventSource, adapters: [ClaudeProviderAdapter()])
+        defer {
+            coordinator.setHandlesClaudePrompts(false)
+            HookInteractionResponseBroker.shared.abandonWait(requestId: requestID)
+            coordinator.stop()
+            store.dismissSession(normalized.sessionKey)
+        }
+
+        let received = expectation(description: "Classic panel received a replyable Claude prompt")
+        let returned = expectation(description: "Claude hook returned after switching modes")
+        coordinator.setHandlesClaudePrompts(true)
+        coordinator.start { event in
+            _ = store.process(event)
+            received.fulfill()
+        }
+        let reply = Task.detached {
+            defer { returned.fulfill() }
+            return try eventSource.emit(envelope)
+        }
+        await fulfillment(of: [received], timeout: 1)
+
+        let session = try XCTUnwrap(store.session(for: normalized.sessionKey))
+        let question = try XCTUnwrap(session.pendingQuestions.first?.question)
+        XCTAssertEqual(session.pendingQuestionResponseContext?.requestId, requestID)
+        XCTAssertTrue(HookInteractionResponseBroker.shared.acceptsResponse(for: requestID))
+
+        coordinator.setHandlesClaudePrompts(false)
+        store.handoffPendingPromptsToClient()
+
+        XCTAssertNil(session.pendingQuestionResponseContext)
+        XCTAssertFalse(HookInteractionResponseBroker.shared.acceptsResponse(for: requestID))
+        XCTAssertEqual(session.pendingQuestions.first?.question, question)
+        XCTAssertEqual(session.task, .waiting)
+        guard await XCTWaiter.fulfillment(of: [returned], timeout: 1) == .completed else {
+            XCTFail("Switching to the native island must promptly release the Claude hook.")
+            return
+        }
+        let response = try await reply.value
+        XCTAssertNil(response)
+    }
+
     func testClaudeAdapterNormalizesEnvelopeIntoHookEvent() throws {
         let data = try JSONSerialization.data(withJSONObject: [
             "session_id": "claude-session",
@@ -624,7 +710,8 @@ private final class TestAgentHookEventSource: AgentHookEventSource, @unchecked S
         lock.unlock()
     }
 
-    nonisolated func emit(_ envelope: AgentHookEnvelope) throws {
+    @discardableResult
+    nonisolated func emit(_ envelope: AgentHookEnvelope) throws -> Data? {
         lock.lock()
         let currentHandler = handler
         lock.unlock()
@@ -633,8 +720,6 @@ private final class TestAgentHookEventSource: AgentHookEventSource, @unchecked S
             throw TestAgentHookEventSourceError.missingHandler
         }
 
-        // Keep this helper for non-interactive events; interaction requests block
-        // the handler while waiting for a response.
-        _ = currentHandler(envelope)
+        return currentHandler(envelope)
     }
 }

@@ -8,6 +8,7 @@ final class ClaudeUsageServices {
 
     private let defaultService: ClaudeUsageService
     private let isUsageEnabled: () -> Bool
+    private let enableUsage: () -> Void
     private let makeService: @MainActor (ClaudeUsageAccount) -> ClaudeUsageService
     private var services: [ClaudeUsageAccount: ClaudeUsageService] = [:]
     /// Accounts with notchi on; a view can still look up a switched-off account, but it isn't polled.
@@ -16,12 +17,14 @@ final class ClaudeUsageServices {
     init(
         defaultService: ClaudeUsageService = .shared,
         isUsageEnabled: @escaping () -> Bool = { AppSettings.isUsageEnabled },
+        enableUsage: @escaping () -> Void = { AppSettings.isUsageEnabled = true },
         makeService: @escaping @MainActor (ClaudeUsageAccount) -> ClaudeUsageService = {
             ClaudeUsageService(dependencies: .live(for: $0))
         }
     ) {
         self.defaultService = defaultService
         self.isUsageEnabled = isUsageEnabled
+        self.enableUsage = enableUsage
         self.makeService = makeService
     }
 
@@ -86,9 +89,15 @@ final class ClaudeUsageServices {
         pollingServices.forEach { $0.startPolling(afterSystemWake: afterSystemWake) }
     }
 
-    /// Connects every account with fresh credentials, so a login fixed since the last failure is picked up.
-    /// The default goes first: connecting it turns the usage switch on, which the other accounts check.
-    func connectAndStartPolling() {
+    /// Re-read credentials for the selected account, or for every account from general settings.
+    func connectAndStartPolling(for account: ClaudeUsageAccount? = nil) {
+        if let account {
+            let selected = service(for: account)
+            if account != .default, !isUsageEnabled() { enableUsage() }
+            selected.connectAndStartPolling()
+            return
+        }
+        // Connecting the default also turns on the shared usage switch.
         defaultService.connectAndStartPolling()
         pollingServices.forEach { $0.connectAndStartPolling() }
     }

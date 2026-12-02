@@ -18,7 +18,9 @@ final class GlobalShortcutService {
     private var lastAttemptedShortcut: GlobalShortcut?
     private var isShortcutSuspended = false
 
-    init(togglePanel: @escaping @MainActor () -> Void = { NotchPanelManager.shared.toggle() }) {
+    init(togglePanel: @escaping @MainActor () -> Void = {
+        NotchiPresentation.shared.togglePresentation()
+    }) {
         self.togglePanel = togglePanel
     }
 

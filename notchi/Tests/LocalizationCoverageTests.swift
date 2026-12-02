@@ -22,6 +22,10 @@ final class LocalizationCoverageTests: XCTestCase {
         "Pin panel", "Unpin panel", "Mute", "Unmute", "Settings", "Close", "Show activity", "Hide activity",
         "Remove session", "Rename", "Delete", "Save API key", "Use custom model",
         "Previous question", "Next question", "Submit answer",
+        "Display Mode", "Classic Notch", "Native Island", "Start Island", "Retry Start Island",
+        "Stop Island", "Live Activities Off", "Island Settings", "Island Usage", "Notchi: Needs Attention",
+        "Show Conversation in Island", "Show Usage in Island", "Reconnect Claude Usage", "Installed Hooks",
+        "Disable %@ Hooks", "Disable Hooks: %@",
     ]
     private let targetLocales = ["ja", "zh-Hans", "zh-Hant", "ko", "vi"]
 

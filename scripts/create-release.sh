@@ -112,6 +112,8 @@ RELEASE_NOTES_ASSET="${BUILD_DIR}/${APP_NAME}-${VERSION}.md"
 
 step "Starting release build for ${APP_NAME} v${VERSION}"
 
+bash scripts/verify-dual-mode.sh --toolchain
+
 if [[ ! -f "$RELEASE_NOTES_SOURCE" ]]; then
     fail "Missing release notes file at ${RELEASE_NOTES_SOURCE}"
 fi
@@ -162,6 +164,7 @@ run_xcodebuild clean archive \
     -scheme "$SCHEME" \
     -configuration Release \
     -archivePath "$ARCHIVE_PATH" \
+    ARCHS="arm64 x86_64" \
     CODE_SIGN_IDENTITY="Developer ID Application" \
     DEVELOPMENT_TEAM="$TEAM_ID" \
     CODE_SIGN_STYLE="Manual"
@@ -197,6 +200,8 @@ run_xcodebuild -exportArchive \
 if [[ ! -d "$APP_PATH" ]]; then
     fail "Export failed: ${APP_PATH} not found"
 fi
+
+bash scripts/verify-dual-mode.sh "$APP_PATH"
 
 echo "Exported ${APP_PATH}"
 

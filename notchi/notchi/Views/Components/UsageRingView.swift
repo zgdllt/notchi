@@ -1,7 +1,12 @@
 import SwiftUI
 
 struct UsageRingView: View {
-    let content: NotchContentView.CollapsedRingContent
+    enum Content: Equatable {
+        case percentage(Int)
+        case unlimited
+    }
+
+    let content: Content
     var isStale: Bool = false
 
     private static let standardDiameter: CGFloat = 15
@@ -12,7 +17,11 @@ struct UsageRingView: View {
     private static let fullPercentage = 100
     private static let valueLabelFontSize: CGFloat = 10
 
+    #if NOTCHI_ISLAND_WIDGET
+    private let drawProgress: CGFloat = 1
+    #else
     @State private var drawProgress: CGFloat = 0
+    #endif
 
     private var clampedPercentage: Int {
         switch content {
@@ -75,9 +84,11 @@ struct UsageRingView: View {
         }
         .frame(width: isUnlimited ? nil : diameter, height: diameter)
         .fixedSize()
+        #if !NOTCHI_ISLAND_WIDGET
         .onAppear {
             withAnimation(.spring(response: 0.7, dampingFraction: 0.65)) { drawProgress = 1 }
         }
+        #endif
         .animation(.easeInOut(duration: 0.3), value: clampedPercentage)
     }
 }
@@ -105,6 +116,7 @@ private struct UsageRingArc: Shape {
     }
 }
 
+#if !NOTCHI_ISLAND_WIDGET
 #Preview {
     HStack(spacing: 12) {
         UsageRingView(content: .percentage(25))
@@ -117,3 +129,4 @@ private struct UsageRingArc: Shape {
     .padding()
     .background(Color.black)
 }
+#endif

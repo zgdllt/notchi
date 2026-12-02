@@ -145,7 +145,7 @@ struct HookEvent: Sendable {
     let codexOrigin: CodexOrigin?
     let devinProcessId: Int?
     let lastAssistantMessage: String?
-    let interactionRequestId: String?
+    var interactionRequestId: String?
 
     nonisolated var sessionId: String {
         sessionKey.stableId

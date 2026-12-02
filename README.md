@@ -49,6 +49,74 @@ If Codex shows **Needs Approval**, open **Settings → Agent Hooks → Codex**.
 
 Click **Open in Terminal**, enter `/hooks`, and approve the three Notchi hooks. Then **start a new Codex chat and send a message**.
 
+### Display modes
+
+Notchi uses one app and one set of hooks, sessions, and usage data for both modes.
+On builds that include the native island, choose **Display Mode** from the
+Notchi status menu. Changes take effect without restarting Notchi or the agents.
+
+- **Automatic:** uses the native island on the built-in display of the 14-inch
+  and 16-inch PROLED XDR MacBook Pro on macOS 27.3 or newer. Other Macs, external-only
+  setups, and older SDK or macOS versions keep the classic notch.
+- **Classic Notch:** uses Notchi's original panel, including its animated sprites
+  and in-panel Claude approvals.
+- **Native Island:** uses the system Live Activity with no Notchi main window or
+  custom overlay. Use this choice if macOS supports Live Activities but your
+  display is not recognized by Automatic. macOS controls where the activity appears.
+
+#### Native Dynamic Island preview
+
+Choose **Start Island** in the Notchi status menu. If there is no session or
+quota ring, this opens a temporary empty view that you can close. Notchi does
+not take focus from an unattended hook. Once started with content, the activity
+can update and end while another app is in front.
+
+- **Compact:** the left slot defaults to the displayed mascot's quota ring,
+  and the right slot to the latest session's mascot. The ring needs usage
+  tracking and available quota data. Either slot can be remapped in
+  **Appearance**. When the last session and ring are gone, Notchi dismisses
+  unless settings or usage is open. macOS can show just one slot when
+  another activity is visible. Expand the island for separate quota and
+  session links.
+- **Sessions:** the expanded island uses the original terrain and agent
+  sprites. Hide the activity list for a larger grass view, or bring it back
+  on the same sessions page. Select a character or a session for recent
+  activity, or jump back to its client. The saved session name takes priority
+  over the workspace label. Clients may generate names from chat text.
+  **Show Conversation** is off by default and controls short prompt and reply
+  previews, not the saved name.
+- **Usage:** the dashboard includes 30-day cost and token history, individual
+  days, top model, quota and reset times, and extra usage where available.
+  Estimated costs are marked partial when model pricing is missing.
+  Switch providers or open **All** to see combined totals and Claude account
+  breakdowns where there is data. Opening usage from Settings keeps the
+  return path to Settings while you browse providers, accounts, and dates.
+- **Settings:** open the gear in the expanded island, or choose **Island
+  Settings** from the status menu, even without a session. It includes sound,
+  startup and shortcut settings, background and slot choices, provider hooks,
+  Claude accounts, emotion analysis, and updates. Apple team-signed builds use
+  App Intents. Ad-hoc local builds use WidgetKit links for navigation and
+  settings, without opening a Notchi main window. Sensitive and destructive
+  actions still require device authentication. A few recovery controls remain
+  available in the status menu.
+
+**Not yet equivalent to v1.3.2:** macOS owns placement, hover and sizing, and
+an ordinary background request cannot make the island appear on its own.
+The sprites change poses but do not play the original continuous animation.
+Reply to Claude and Codex prompts in their clients. Shortcut recording, file
+selection, sensitive text input, and some updater actions use temporary dialogs.
+
+Earlier 27.3 beta 3 (26C5056a) previews exercised native rendering, Clock
+coexistence, and Codex CLI and Claude Code hooks. The dual-mode verification
+build passed classic panel expansion, collapse, and session cleanup with
+isolated hook events on a Dynamic Island Mac. Automatic selected the native mode
+and stayed hidden without a session. The local Xcode build also passed manual
+empty startup, dismissal, and an in-island appearance toggle without opening
+a separate window. Switching with a live activity and Clock coexistence still
+need to be checked on this build. These smoke tests do not replace testing the
+same exported app on both Mac types, including in-island App Intents actions.
+For the release checklist, see [Contributing](CONTRIBUTING.md#dual-mode-release).
+
 ## How it works
 
 ```
@@ -57,7 +125,8 @@ Claude Code / Codex --> Hooks (shell scripts) --> Unix Socket --> Event Parser -
 
 Notchi registers shell script hooks with Claude Code and Codex on launch. When either agent emits events (tool use, thinking, prompts, permission requests, compaction, session start/end), the hook script sends JSON payloads to a Unix socket. The app parses these events, runs them through a state machine that maps to sprite animations (idle, working, sleeping, compacting, waiting), and uses Anthropic or OpenAI to analyze user prompt sentiment for emotional reactions.
 
-Each session gets its own sprite on the grass island, drawn from the Claude or Codex sprite family depending on which agent it came from. Clicking expands the notch panel to show a live activity feed, session info, and Claude/Codex usage stats.
+Each session gets its own Notchi sprite. Expand the notch panel or native activity
+to see its activity feed, session info, and Claude/Codex usage stats.
 
 ## Contributing
 

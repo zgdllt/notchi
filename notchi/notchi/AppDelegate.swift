@@ -7,12 +7,13 @@ private let logger = Logger(subsystem: "com.ruban.notchi", category: "AppDelegat
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate, SPUStandardUserDriverDelegate {
+    private let presentation = NotchiPresentation.shared
+    private let integrationCoordinator = IntegrationCoordinator.shared
+    private let globalShortcutService = GlobalShortcutService.shared
     private var notchPanel: NotchPanel?
     private let windowHeightSlack: CGFloat = 50
     private var observedPanelScale = AppSettings.expandedPanelScale
     private var observedExpandOnHover = AppSettings.expandOnHover
-    private let integrationCoordinator = IntegrationCoordinator.shared
-    private let globalShortcutService = GlobalShortcutService.shared
     private var minimizeShortcutMonitor: Any?
     private var defaultsObserverToken: NSObjectProtocol?
 
@@ -48,19 +49,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate, SP
         guard !isRunningTests else { return }
 
         NSApplication.shared.setActivationPolicy(.accessory)
-        setupNotchWindow()
-        globalShortcutService.start()
+        presentation.start { [weak self] visible in
+            self?.setClassicNotchVisible(visible)
+        }
         installMinimizeShortcutGuard()
         observeScreenChanges()
         observePanelExpansionChanges()
+        globalShortcutService.start()
         observeWakeNotifications()
         startProviderServices()
         startUpdater()
     }
 
     // WHY: launch preparation and hook installation can run shell probes with
-    // multi-second timeouts, so they must stay off the main thread to keep the
-    // launch animation responsive. Usage polling starts afterwards so its CLI
+    // multi-second timeouts, so they must stay off the main thread. Usage polling starts afterwards so its CLI
     // probes reuse the cached config resolution.
     private func startProviderServices() {
         Task.detached(priority: .utility) { [integrationCoordinator] in
@@ -87,8 +89,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate, SP
         false
     }
 
+    func application(_ application: NSApplication, open urls: [URL]) {
+        Task { await presentation.openIslandURLs(urls) }
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard presentation.hasActivityToStop else { return .terminateNow }
+        Task {
+            await presentation.stopActivity()
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
-        removeMinimizeShortcutGuard()
+        presentation.stopObserving()
+        setClassicNotchVisible(false)
+        if let minimizeShortcutMonitor { NSEvent.removeMonitor(minimizeShortcutMonitor) }
+        if let defaultsObserverToken { NotificationCenter.default.removeObserver(defaultsObserverToken) }
         globalShortcutService.stop()
         integrationCoordinator.stop()
         ClaudeUsageService.shared.stopPolling()
@@ -97,16 +115,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate, SP
         DevinUsageService.shared.stopPolling()
     }
 
-    @MainActor private func setupNotchWindow() {
+    private func setClassicNotchVisible(_ visible: Bool) {
+        if visible {
+            setupNotchWindow()
+        } else {
+            integrationCoordinator.setHandlesClaudePrompts(false)
+            SessionStore.shared.handoffPendingPromptsToClient()
+            guard let notchPanel else { return }
+            NotchPanelManager.shared.suspendPresentation()
+            AnimationVisibility.shared.stop()
+            notchPanel.orderOut(nil)
+            self.notchPanel = nil
+        }
+    }
+
+    private func setupNotchWindow() {
+        guard notchPanel == nil else { return }
         ScreenSelector.shared.refreshScreens()
-        guard let screen = ScreenSelector.shared.selectedScreen else { return }
+        guard let screen = ScreenSelector.shared.selectedScreen else {
+            integrationCoordinator.setHandlesClaudePrompts(false)
+            return
+        }
         NotchPanelManager.shared.updateGeometry(for: screen)
+        NotchPanelManager.shared.resumePresentation()
 
         let panel = NotchPanel(frame: windowFrame(for: screen))
-
-        let contentView = NotchContentView()
-        let hostingView = NSHostingView(rootView: contentView)
-
+        let hostingView = NSHostingView(rootView: NotchContentView())
         let hitTestView = NotchHitTestView()
         hitTestView.panelManager = NotchPanelManager.shared
         hitTestView.addSubview(hostingView)
@@ -117,83 +151,85 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate, SP
             hostingView.leadingAnchor.constraint(equalTo: hitTestView.leadingAnchor),
             hostingView.trailingAnchor.constraint(equalTo: hitTestView.trailingAnchor),
         ])
-
         panel.contentView = hitTestView
         panel.orderFrontRegardless()
         AnimationVisibility.shared.start(observing: panel)
-
-        self.notchPanel = panel
+        notchPanel = panel
+        integrationCoordinator.setHandlesClaudePrompts(true)
     }
 
     private func installMinimizeShortcutGuard() {
-        guard minimizeShortcutMonitor == nil else { return }
         minimizeShortcutMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self,
                   NSApp.activationPolicy() == .accessory,
                   notchPanel?.isVisible == true,
-                  NotchPanel.isMiniaturizeShortcut(event) else {
-                return event
-            }
-
+                  NotchPanel.isMiniaturizeShortcut(event) else { return event }
             return nil
-        }
-    }
-
-    private func removeMinimizeShortcutGuard() {
-        if let minimizeShortcutMonitor {
-            NSEvent.removeMonitor(minimizeShortcutMonitor)
-            self.minimizeShortcutMonitor = nil
         }
     }
 
     private func observeScreenChanges() {
         NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(repositionWindow),
-            name: NSApplication.didChangeScreenParametersNotification,
-            object: nil
+            self, selector: #selector(screenParametersChanged),
+            name: NSApplication.didChangeScreenParametersNotification, object: nil
         )
     }
 
     private func observePanelExpansionChanges() {
         NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(refreshPanelTrackingAreas),
-            name: .notchiPanelExpansionDidChange,
-            object: nil
+            self, selector: #selector(refreshPanelTrackingAreas),
+            name: .notchiPanelExpansionDidChange, object: nil
         )
         defaultsObserverToken = NotificationCenter.default.addObserver(
-            forName: UserDefaults.didChangeNotification,
-            object: nil,
-            queue: nil
+            forName: UserDefaults.didChangeNotification, object: nil, queue: nil
         ) { [weak self] _ in
             Task { @MainActor [weak self] in
-                self?.repositionWindowIfPanelScaleChanged()
-                self?.refreshPanelTrackingAreasIfExpandOnHoverChanged()
+                guard let self else { return }
+                let scale = AppSettings.expandedPanelScale
+                let hover = AppSettings.expandOnHover
+                if scale != observedPanelScale {
+                    observedPanelScale = scale
+                    repositionWindow()
+                }
+                if hover != observedExpandOnHover {
+                    observedExpandOnHover = hover
+                    refreshPanelTrackingAreas()
+                }
             }
         }
     }
 
-    private func repositionWindowIfPanelScaleChanged() {
-        let scale = AppSettings.expandedPanelScale
-        guard scale != observedPanelScale else { return }
-        observedPanelScale = scale
-        repositionWindow()
-    }
-
-    // Every defaults write in the process lands here, and rebuilding the tracking areas
-    // can re-fire hover enter and exit, so only react to the one setting they read.
-    private func refreshPanelTrackingAreasIfExpandOnHoverChanged() {
-        let expandOnHover = AppSettings.expandOnHover
-        guard expandOnHover != observedExpandOnHover else { return }
-        observedExpandOnHover = expandOnHover
-        refreshPanelTrackingAreas()
-    }
-
     @objc private func refreshPanelTrackingAreas() {
+        MainActor.assumeIsolated { notchPanel?.contentView?.updateTrackingAreas() }
+    }
+
+    @objc private func screenParametersChanged() {
         MainActor.assumeIsolated {
-            notchPanel?.contentView?.updateTrackingAreas()
+            presentation.refreshDisplayMode()
+            repositionWindow()
         }
+    }
+
+    private func repositionWindow() {
+        guard presentation.usesClassicNotch else { return }
+        guard let panel = notchPanel else {
+            setupNotchWindow()
+            return
+        }
+        ScreenSelector.shared.refreshScreens()
+        guard let screen = ScreenSelector.shared.selectedScreen else {
+            setClassicNotchVisible(false)
+            return
+        }
+        NotchPanelManager.shared.updateGeometry(for: screen)
+        panel.setFrame(windowFrame(for: screen), display: true)
+        panel.contentView?.updateTrackingAreas()
+    }
+
+    private func windowFrame(for screen: NSScreen) -> NSRect {
+        let frame = screen.frame
+        let height = NotchPanelManager.shared.panelRect.height + windowHeightSlack
+        return NSRect(x: frame.minX, y: frame.maxY - height, width: frame.width, height: height)
     }
 
     private func observeWakeNotifications() {
@@ -205,18 +241,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate, SP
         )
     }
 
-    @objc private func repositionWindow() {
-        MainActor.assumeIsolated {
-            guard let panel = notchPanel else { return }
-            ScreenSelector.shared.refreshScreens()
-            guard let screen = ScreenSelector.shared.selectedScreen else { return }
-
-            NotchPanelManager.shared.updateGeometry(for: screen)
-            panel.setFrame(windowFrame(for: screen), display: true)
-            panel.contentView?.updateTrackingAreas()
-        }
-    }
-
     @objc private func handleSystemWake() {
         MainActor.assumeIsolated {
             ClaudeUsageService.shared.startPolling(afterSystemWake: true)
@@ -224,17 +248,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate, SP
             Task { await CodexUsageService.shared.refreshFromAPI() }
             Task { await DevinUsageService.shared.refresh() }
         }
-    }
-
-    private func windowFrame(for screen: NSScreen) -> NSRect {
-        let screenFrame = screen.frame
-        let windowHeight = NotchPanelManager.shared.panelRect.height + windowHeightSlack
-        return NSRect(
-            x: screenFrame.origin.x,
-            y: screenFrame.maxY - windowHeight,
-            width: screenFrame.width,
-            height: windowHeight
-        )
     }
 
     private func startUpdater() {

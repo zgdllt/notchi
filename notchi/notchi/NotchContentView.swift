@@ -146,13 +146,7 @@ struct NotchContentView: View {
     }
 
     private func sessionForSprite(_ content: NotchSlotContent, excluding excluded: AgentProvider?) -> SessionData? {
-        switch content {
-        case .claude: sessionStore.latestSession(for: .claude)
-        case .codex: sessionStore.latestSession(for: .codex)
-        case .devin: sessionStore.latestSession(for: .devin)
-        case .latest: sessionStore.latestSession(excluding: excluded)
-        case .nothing, .ring: nil
-        }
+        sessionStore.session(forNotchSlot: content, excluding: excluded)
     }
 
     private func contentAcceptsSprite(

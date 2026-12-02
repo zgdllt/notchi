@@ -28,6 +28,35 @@ Pull requests without a corresponding issue may be closed or sit indefinitely.
 
 The app auto-installs Claude Code hooks on launch, so just start a Claude Code session to see it in action.
 
+## Dual-Mode Release
+
+The regular test workflow keeps the older SDK coverage. A dual-mode archive
+requires full Xcode with the macOS 27.3 SDK or newer and the App Intents
+metadata processor. Select an installation via `DEVELOPER_DIR` and run
+`bash scripts/verify-dual-mode.sh --toolchain` before building.
+
+The tag workflow defaults to GitHub's `xcode-27` image and searches its
+installed Xcodes. If it does not yet offer a compatible SDK, configure
+`NOTCHI_RELEASE_RUNNER` and `NOTCHI_RELEASE_DEVELOPER_DIR` for a prepared
+release runner, or wait for the hosted image to update. The release workflow
+and local release script stop before notarization unless the exported app
+and widget contain both architecture slices and App Intents metadata and
+share an Apple signing Team ID. Use `bash scripts/verify-dual-mode.sh --local
+<Notchi.app>` to check packaging of an ad-hoc test build; that build uses
+links instead of App Intents and cannot validate the signed interaction path.
+
+Before tagging, test the same exported app on both types of Mac:
+
+- On a traditional notch Mac, verify Automatic uses the original panel,
+  animations, usage details, and Claude approvals.
+- On a Dynamic Island Mac, verify Automatic uses the system island. Start a
+  real agent turn, open its activity, check settings and usage actions, and run
+  a Clock timer during the test. Close the last session and check that Notchi
+  dismisses if there is no quota ring.
+- Switch both ways during a session. Verify no overlapping Notchi surfaces,
+  no lost session, and that any outstanding Claude prompt goes back to Claude
+  when the classic panel closes. Check external-only and reopened-lid behavior.
+
 ## Code Style
 
 - Match existing patterns — read through the codebase before making changes

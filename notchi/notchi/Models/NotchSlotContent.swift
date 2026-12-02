@@ -1,6 +1,6 @@
 import Foundation
 
-enum NotchSlotContent: String, CaseIterable, Identifiable {
+nonisolated enum NotchSlotContent: String, CaseIterable, Codable, Hashable, Sendable, Identifiable {
     case latest
     case ring
     case claude

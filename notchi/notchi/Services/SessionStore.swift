@@ -626,14 +626,22 @@ final class SessionStore {
         sessions[sessionKey]
     }
 
+    func handoffPendingPromptsToClient() {
+        for session in sessions.values where session.pendingQuestionResponseContext != nil {
+            session.setPendingQuestions(session.pendingQuestions, responseContext: nil)
+        }
+    }
+
     @discardableResult
     func answerPendingQuestions(
         in sessionKey: ProviderSessionKey,
         selectedOptionIndexesByQuestion: [Int: Int],
-        customAnswersByQuestion: [Int: String] = [:]
+        customAnswersByQuestion: [Int: String] = [:],
+        matchingRequestID: String? = nil
     ) -> Bool {
         guard let session = sessions[sessionKey],
               let context = session.pendingQuestionResponseContext,
+              matchingRequestID == nil || context.requestId == matchingRequestID,
               !session.pendingQuestions.isEmpty else {
             return false
         }
@@ -1000,7 +1008,8 @@ final class SessionStore {
         return PendingQuestion(
             question: description ?? String(localized: "\(toolName) wants to proceed", comment: "A permission request for a tool call; the argument is the tool's name."),
             header: String(localized: "Permission Request"),
-            options: options
+            options: options,
+            isPermissionRequest: true
         )
     }
 
@@ -1026,6 +1035,7 @@ final class SessionStore {
 nonisolated struct CodexThreadMetadata: Sendable, Equatable {
     let title: String?
     let archived: Bool
+    var name: String? = nil
 }
 
 nonisolated struct CodexThreadMetadataRequest: Sendable, Equatable {
@@ -1138,7 +1148,9 @@ nonisolated enum CodexFileSystem {
         .url
     }
 
-    static func runSQLite(query: String, databasePath: String, readOnly: Bool = false) -> String? {
+    static func runSQLite(
+        query: String, databasePath: String, readOnly: Bool = false, allowEmpty: Bool = false
+    ) -> String? {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
         process.arguments = (readOnly ? ["-readonly"] : [])
@@ -1166,7 +1178,7 @@ nonisolated enum CodexFileSystem {
         let output = String(data: data, encoding: .utf8)?
             .trimmingCharacters(in: .whitespacesAndNewlines)
 
-        return output?.isEmpty == false ? output : nil
+        return allowEmpty || output?.isEmpty == false ? output : nil
     }
 }
 
@@ -1256,6 +1268,19 @@ nonisolated final class HookInteractionResponseBroker: @unchecked Sendable {
         guard pendingRequestIds.contains(requestId) else { return }
         abandonedRequestIds.insert(requestId)
         condition.broadcast()
+    }
+
+    func abandonAllWaits() {
+        condition.lock()
+        defer { condition.unlock() }
+        abandonedRequestIds.formUnion(pendingRequestIds)
+        condition.broadcast()
+    }
+
+    func acceptsResponse(for requestID: String) -> Bool {
+        condition.lock()
+        defer { condition.unlock() }
+        return pendingRequestIds.contains(requestID) && !abandonedRequestIds.contains(requestID)
     }
 
     @discardableResult
@@ -1452,18 +1477,25 @@ nonisolated enum CodexThreadMetadataResolver {
 
     // WHY: One sqlite3 spawn resolves every tracked session; the monitor loop
     // calls this on a 5s cadence, so per-session spawns multiply quickly.
-    static func metadata(forTranscriptPaths transcriptPaths: [String]) -> [String: CodexThreadMetadata] {
+    static func metadata(
+        forTranscriptPaths transcriptPaths: [String], databaseURL: URL? = stateURL
+    ) -> [String: CodexThreadMetadata] {
         let requestedPaths = transcriptPaths.filter {
             !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
         guard !requestedPaths.isEmpty,
-              let stateURL,
-              FileManager.default.fileExists(atPath: stateURL.path) else {
+              let databaseURL,
+              FileManager.default.fileExists(atPath: databaseURL.path) else {
             return [:]
         }
 
+        // Older Codex databases have a prompt-derived title but no separate display name.
         let query = threadsQuery(matchingTranscriptPaths: requestedPaths)
-        guard let output = CodexFileSystem.runSQLite(query: query, databasePath: stateURL.path) else {
+        let output = CodexFileSystem.runSQLite(query: query, databasePath: databaseURL.path,
+                                              readOnly: true, allowEmpty: true)
+            ?? CodexFileSystem.runSQLite(query: threadsQuery(matchingTranscriptPaths: requestedPaths, includesName: false),
+                                         databasePath: databaseURL.path, readOnly: true)
+        guard let output else {
             return [:]
         }
 
@@ -1489,7 +1521,7 @@ nonisolated enum CodexThreadMetadataResolver {
     // WHY: Dumping every thread row makes the periodic monitor loop re-parse the
     // whole table; filtering in SQLite keeps the output to the tracked sessions'
     // row(s) while still resolving every session in one sqlite invocation.
-    static func threadsQuery(matchingTranscriptPaths transcriptPaths: [String]) -> String {
+    static func threadsQuery(matchingTranscriptPaths transcriptPaths: [String], includesName: Bool = true) -> String {
         let trimmedPaths = transcriptPaths
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
@@ -1501,7 +1533,8 @@ nonisolated enum CodexThreadMetadataResolver {
             conditions.append("id IN (\(threadIdLiterals.joined(separator: ", ")))")
         }
 
-        return "SELECT id, rollout_path, hex(title), archived FROM threads " +
+        let nameColumn = includesName ? ", hex(name)" : ""
+        return "SELECT id, rollout_path, hex(title), archived\(nameColumn) FROM threads " +
             "WHERE \(conditions.joined(separator: " OR "));"
     }
 
@@ -1524,10 +1557,13 @@ nonisolated enum CodexThreadMetadataResolver {
             let title = decodeHexString(String(parts[2]))?
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             let archived = String(parts[3]).trimmingCharacters(in: .whitespacesAndNewlines) != "0"
+            let name = parts.count >= 5 ? decodeHexString(String(parts[4]))?
+                .trimmingCharacters(in: .whitespacesAndNewlines) : nil
 
             return CodexThreadMetadata(
                 title: title?.isEmpty == false ? title : nil,
-                archived: archived
+                archived: archived,
+                name: name?.isEmpty == false ? name : nil
             )
         }
 

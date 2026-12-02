@@ -228,7 +228,7 @@ struct UsageDetailView: View {
         return firstWithData
     }
 
-    private static func providersWithData(claudeHasData: Bool, codexHasData: Bool, devinHasData: Bool) -> [AgentProvider] {
+    static func providersWithData(claudeHasData: Bool, codexHasData: Bool, devinHasData: Bool) -> [AgentProvider] {
         [(AgentProvider.claude, claudeHasData), (.codex, codexHasData), (.devin, devinHasData)]
             .filter(\.1)
             .map(\.0)

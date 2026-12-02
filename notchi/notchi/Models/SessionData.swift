@@ -6,6 +6,7 @@ struct PendingQuestion {
     let question: String
     let header: String?
     let options: [(label: String, description: String?)]
+    var isPermissionRequest = false
 
     static func isFreeTextOptionLabel(_ label: String, localizedLabel: String = freeTextOptionLabel) -> Bool {
         let normalized = normalizedFreeTextLabel(label)
@@ -23,6 +24,7 @@ struct PendingQuestion {
 @Observable
 final class SessionData: Identifiable {
     let id: String
+    let islandID = UUID()
     let provider: AgentProvider
     let rawSessionId: String
     let sessionKey: ProviderSessionKey
@@ -65,6 +67,7 @@ final class SessionData: Identifiable {
     private(set) var codexOrigin: CodexOrigin?
     private(set) var hostBundleIdentifier: String?
     private(set) var codexTitle: String?
+    private(set) var codexSessionName: String?
     private(set) var claudeSessionName: String?
     private(set) var codexTranscriptPath: String?
     private(set) var codexArchived: Bool = false
@@ -90,16 +93,17 @@ final class SessionData: Identifiable {
     nonisolated private static let t3ScratchFolder =
         #/^\d{4}-\d{2}-\d{2}-(?<words>[a-z0-9-]+?)-(?:[a-z0-9]{8}|[a-z0-9]{32}(?:-[a-z0-9]{8})?)$/#
 
-    /// The folder's name, or for a T3 Code scratch folder the prompt words it was named after.
-    nonisolated static func projectName(forDirectory directory: String) -> String {
+    /// The folder's name, or the prompt-derived T3 scratch name for in-app display.
+    nonisolated static func projectName(forDirectory directory: String, includeScratchPrompt: Bool = true) -> String {
         let folder = (directory as NSString).lastPathComponent
         let parent = ((directory as NSString).deletingLastPathComponent as NSString).lastPathComponent
         guard parent == t3ScratchParentName,
-              let match = folder.wholeMatch(of: t3ScratchFolder),
-              // A word-less `<date>-<full id>-<random>` folder would otherwise read its id as the words.
-              match.words.wholeMatch(of: t3FullThreadId) == nil else {
+              let match = folder.wholeMatch(of: t3ScratchFolder) else {
             return folder
         }
+        guard includeScratchPrompt else { return "" }
+        // A word-less `<date>-<full id>-<random>` folder would otherwise read its id as the words.
+        guard match.words.wholeMatch(of: t3FullThreadId) == nil else { return folder }
         return match.words.replacingOccurrences(of: "-", with: " ")
     }
 
@@ -439,6 +443,8 @@ final class SessionData: Identifiable {
         guard let metadata else { return }
         hasResolvedCodexThread = true
         updateCodexTitle(metadata.title)
+        let name = metadata.name?.truncatedForPrompt()
+        if name != codexSessionName { codexSessionName = name }
         codexArchived = metadata.archived
     }
 
@@ -489,7 +495,8 @@ final class SessionData: Identifiable {
             tool: tool,
             status: .running,
             toolUseId: toolUseId,
-            description: description
+            description: description,
+            fileName: SessionEvent.displayFileName(tool: tool, toolInput: toolInput)
         )
         recentEvents.append(event)
         trimEvents()

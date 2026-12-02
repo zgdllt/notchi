@@ -10,6 +10,9 @@ struct AppSettings {
     static let panelToggleShortcutKey = "panelToggleShortcut"
     static let notchLeftContentKey = "notchLeftContent"
     static let notchRightContentKey = "notchRightContent"
+    static let displayModeKey = "displayMode"
+    static let showsIslandConversationKey = "showsIslandConversation"
+    private static let showsIslandUsageKey = "showsIslandUsage"
     static let expandedPanelScaleKey = "expandedPanelScale"
     static let mainUsageBarPeriodKey = "mainUsageBarPeriod"
 
@@ -47,6 +50,21 @@ struct AppSettings {
     static var isUsageEnabled: Bool {
         get { UserDefaults.standard.bool(forKey: isUsageEnabledKey) }
         set { UserDefaults.standard.set(newValue, forKey: isUsageEnabledKey) }
+    }
+
+    static var displayMode: NotchiDisplayMode {
+        get { NotchiDisplayMode(rawValue: UserDefaults.standard.string(forKey: displayModeKey) ?? "") ?? .automatic }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: displayModeKey) }
+    }
+
+    static var showsIslandConversation: Bool {
+        get { UserDefaults.standard.bool(forKey: showsIslandConversationKey) }
+        set { UserDefaults.standard.set(newValue, forKey: showsIslandConversationKey) }
+    }
+
+    static var showsIslandUsage: Bool {
+        get { UserDefaults.standard.object(forKey: showsIslandUsageKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: showsIslandUsageKey) }
     }
 
     static var notchLeftContent: NotchSlotContent {

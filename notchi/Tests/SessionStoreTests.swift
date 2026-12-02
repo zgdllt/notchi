@@ -18,6 +18,613 @@ final class SessionStoreTests: XCTestCase {
         try await super.tearDown()
     }
 
+    func testNativeIslandPrioritizesPendingSessionsAndLimitsThePayload() throws {
+        let store = SessionStore.shared
+        let permission = store.process(makeEvent(
+            sessionId: "island-permission",
+            cwd: "/tmp/Review",
+            event: .permissionRequest,
+            status: "waiting_for_input",
+            tool: "Bash",
+            toolInput: ["command": AnyCodable("private-command")]
+        ))
+        for index in 0..<16 {
+            _ = store.process(makeEvent(
+                sessionId: "island-idle-\(index)",
+                event: .stop,
+                status: "waiting_for_input"
+            ))
+        }
+        let scratch = store.process(makeEvent(
+            sessionId: "island-scratch",
+            provider: .codex,
+            cwd: "/tmp/scratch/2026-11-30-private-prompt-a1b2c3d4",
+            event: .userPromptSubmitted,
+            status: "processing"
+        ))
+        let snapshot = store.islandSnapshot
+        XCTAssertEqual(snapshot.sessionCount, 18)
+        XCTAssertEqual(snapshot.pendingCount, 1)
+        XCTAssertEqual(snapshot.sessions.count, NotchiIslandSnapshot.pageSize)
+        XCTAssertEqual(snapshot.sessions.first?.id, permission.islandID)
+        XCTAssertEqual(snapshot.phase, .permission)
+        XCTAssertEqual(snapshot.sessions.first?.project, "Review")
+        XCTAssertEqual(scratch.projectName, "private prompt")
+        let scratchSummary = try XCTUnwrap(snapshot.sessions.first(where: { $0.id == scratch.islandID }))
+        XCTAssertEqual(scratchSummary.project, "")
+        XCTAssertTrue(scratchSummary.sprite.sheet.hasPrefix("codex_"))
+        XCTAssertTrue(snapshot.sessions.first?.sprite.sheet.hasPrefix("claude_") == true)
+        let payload = try JSONEncoder().encode(snapshot)
+        XCTAssertLessThan(payload.count, 4096)
+        XCTAssertFalse(String(decoding: payload, as: UTF8.self).contains("private-command"))
+    }
+
+    func testNativeIslandCanBrowseAllSessionsAndFallsBackWhenADetailCloses() {
+        let store = SessionStore.shared
+        let sessions = (0..<17).map { index in
+            store.process(makeEvent(sessionId: "island-\(index)", event: .userPromptSubmitted, status: "processing"))
+        }
+        let pages = (0..<6).map { store.islandSnapshot(selection: .overview(page: $0)) }
+        XCTAssertEqual(pages.map(\.page), Array(0..<6))
+        XCTAssertEqual(pages.map { $0.sessions.count }, [3, 3, 3, 3, 3, 2])
+        XCTAssertEqual(Set(pages.flatMap(\.sessions).map(\.id)), Set(sessions.map(\.islandID)))
+
+        let selected = sessions[0]
+        let detail = store.islandSnapshot(selection: .session(selected.islandID, fromPage: 5))
+        XCTAssertEqual(detail.detail?.id, selected.islandID)
+        XCTAssertEqual(detail.page, 5)
+        XCTAssertTrue(detail.sessions.isEmpty)
+        store.dismissSession(selected.sessionKey)
+        let afterDismissal = store.islandSnapshot(selection: .session(selected.islandID, fromPage: 5))
+        XCTAssertNil(afterDismissal.detail)
+        XCTAssertEqual(afterDismissal.page, 5)
+        XCTAssertEqual(afterDismissal.sessions.count, 1)
+        XCTAssertEqual(store.islandSnapshot(selection: .overview(page: 99)).page, 5)
+    }
+
+    func testNativeIslandSceneOnlyKeepsTheSessionPageAndRequiresVisibleTerrain() {
+        let store = SessionStore.shared
+        for index in 0..<4 {
+            _ = store.process(makeEvent(sessionId: "scene-\(index)", event: .userPromptSubmitted, status: "processing"))
+        }
+        var preferences = NotchiIslandSnapshot.Appearance(
+            left: .ring, right: .latest, showsUsage: true, showsConversation: false, showsScene: true
+        )
+        let overview = NotchiIslandSnapshot.Selection.overview(page: 1)
+        let focused = store.islandSnapshot(selection: overview, preferences: preferences, sceneOnly: true)
+        XCTAssertEqual(focused.page, 1)
+        XCTAssertEqual(focused.sceneOnly, true)
+        XCTAssertEqual(focused.scene?.characters.count, 4)
+        let restored = store.islandSnapshot(selection: overview, preferences: preferences)
+        XCTAssertEqual(restored.sessions, focused.sessions)
+        XCTAssertNil(restored.sceneOnly)
+
+        preferences.showsScene = false
+        let noTerrain = store.islandSnapshot(selection: overview, preferences: preferences, sceneOnly: true)
+        XCTAssertNil(noTerrain.scene)
+        XCTAssertNil(noTerrain.sceneOnly)
+        XCTAssertEqual(noTerrain.sessions, restored.sessions)
+    }
+
+    func testNativeIslandLabelsSameProjectSessionsAndOnlyIncludesTopicsWithConsent() {
+        let store = SessionStore.shared
+        let directory = "/tmp/SharedProject"
+        let older = store.process(makeEvent(
+            sessionId: "island-older", provider: .codex, cwd: directory, event: .userPromptSubmitted,
+            status: "processing", userPrompt: "private prompt"
+        ), sessionStartTimeOverride: Date(timeIntervalSince1970: 1))
+        older.updateCodexTitle("private title")
+        let newer = store.process(makeEvent(
+            sessionId: "island-newer", cwd: directory, event: .userPromptSubmitted,
+            status: "processing", userPrompt: "private request"
+        ), sessionStartTimeOverride: Date(timeIntervalSince1970: 2))
+        let hide = NotchiIslandSnapshot.Appearance(left: .ring, right: .latest, showsUsage: true, showsConversation: false)
+        let show = NotchiIslandSnapshot.Appearance(left: .ring, right: .latest, showsUsage: true, showsConversation: true)
+
+        let privateSnapshot = store.islandSnapshot(selection: .overview(page: 0), preferences: hide)
+        XCTAssertEqual(privateSnapshot.sessions.first(where: { $0.id == older.islandID })?.title, "SharedProject #1")
+        XCTAssertEqual(privateSnapshot.sessions.first(where: { $0.id == newer.islandID })?.title, "SharedProject #2")
+        XCTAssertTrue(privateSnapshot.sessions.allSatisfy { $0.topic == nil })
+        let selected = store.islandSnapshot(selection: .session(older.islandID, fromPage: 0), preferences: hide)
+        XCTAssertEqual(selected.detail?.title, "SharedProject #1")
+
+        let optedIn = store.islandSnapshot(selection: .overview(page: 0), preferences: show)
+        XCTAssertEqual(optedIn.sessions.first(where: { $0.id == older.islandID })?.topic, "private title")
+        XCTAssertEqual(optedIn.sessions.first(where: { $0.id == newer.islandID })?.topic, "private request")
+
+        older.updateCodexThreadMetadata(transcriptPath: "/tmp/codex.jsonl",
+                                        metadata: .init(title: "private title", archived: false, name: "Codex session"))
+        newer.updateClaudeSessionName("Claude session")
+        for preferences in [hide, show] {
+            let snapshot = store.islandSnapshot(selection: .overview(page: 0), preferences: preferences)
+            for (session, title) in [(older, "Codex session"), (newer, "Claude session")] {
+                let entry = snapshot.sessions.first { $0.id == session.islandID }
+                let detail = store.islandSnapshot(selection: .session(session.islandID, fromPage: 0), preferences: preferences)
+                XCTAssertEqual(entry?.title, title)
+                XCTAssertEqual(detail.detail?.title, title)
+                XCTAssertEqual(detail.detail?.project, "SharedProject")
+                XCTAssertNil(entry?.topic)
+                XCTAssertNil(entry?.number)
+            }
+        }
+
+        older.updateCodexThreadMetadata(transcriptPath: "/tmp/codex.jsonl",
+                                        metadata: .init(title: "private title", archived: false))
+        let unnamed = store.islandSnapshot(selection: .session(older.islandID, fromPage: 0), preferences: hide)
+        XCTAssertEqual(unnamed.detail?.title, "SharedProject")
+        XCTAssertNil(unnamed.conversation)
+    }
+
+    func testNativeIslandActivityOnlyIncludesBoundedToolFileNamesWithConsent() throws {
+        let store = SessionStore.shared
+        let session = store.process(makeEvent(
+            sessionId: "island-tool", event: .preToolUse, status: "processing",
+            tool: "Bash", toolInput: ["command": AnyCodable("private command")]
+        ))
+        let file = String(repeating: "\u{0001}", count: 200)
+        _ = store.process(makeEvent(
+            sessionId: session.rawSessionId, event: .preToolUse, status: "processing",
+            tool: "Read", toolInput: ["file_path": AnyCodable("/private/path/\(file)")]
+        ))
+        let selection = NotchiIslandSnapshot.Selection.session(session.islandID, fromPage: 0, activityPage: 0)
+        let show = NotchiIslandSnapshot.Appearance(left: .ring, right: .latest, showsUsage: true, showsConversation: true)
+        let hide = NotchiIslandSnapshot.Appearance(left: .ring, right: .latest, showsUsage: true, showsConversation: false)
+        let optedIn = store.islandSnapshot(selection: selection, preferences: show)
+        let redacted = store.islandSnapshot(selection: selection, preferences: hide)
+        XCTAssertEqual(Set(redacted.activity?.rows.compactMap { $0.tool?.name } ?? []), Set(["Bash", "Read"]))
+        XCTAssertTrue(redacted.activity?.rows.allSatisfy { $0.tool?.fileName == nil } == true)
+        XCTAssertEqual(optedIn.activity?.rows.first(where: { $0.tool?.name == "Read" })?.tool?.fileName,
+                       String(file.prefix(64)) + "\u{2026}")
+        XCTAssertNil(store.islandSnapshot(selection: .overview(page: 0), preferences: show).latestTool?.fileName)
+        let json = String(decoding: try JSONEncoder().encode(optedIn), as: UTF8.self)
+        XCTAssertFalse(json.contains("private command"))
+        XCTAssertFalse(json.contains("private/path"))
+    }
+
+    func testNativeIslandOnlyIncludesOptedInConversationOnTheSessionPage() throws {
+        let store = SessionStore.shared
+        // Exercise UTF-8 and JSON escaping, including a control scalar with a six-byte escape.
+        let longText = String(repeating: "\u{0001}\u{1F680}\"\\\t", count: 300)
+        let session = store.process(makeEvent(
+            sessionId: "island-preview",
+            cwd: "/tmp/\(String(repeating: "\u{1F680}\"\\", count: 300))",
+            event: .userPromptSubmitted,
+            status: "processing",
+            userPrompt: longText
+        ))
+        store.recordAssistantMessages([.init(id: "reply", text: longText, timestamp: Date())], for: session.sessionKey)
+        _ = store.process(makeEvent(
+            sessionId: session.rawSessionId,
+            cwd: session.cwd,
+            event: .preToolUse,
+            status: "processing",
+            tool: "Read"
+        ))
+        let selection = NotchiIslandSnapshot.Selection.session(session.islandID, fromPage: 0)
+        let show = NotchiIslandSnapshot.Appearance(left: .ring, right: .latest, showsUsage: true, showsConversation: true)
+        let hide = NotchiIslandSnapshot.Appearance(left: .ring, right: .latest, showsUsage: true, showsConversation: false)
+        let snapshot = store.islandSnapshot(selection: selection, preferences: show)
+        XCTAssertNotNil(snapshot.conversation?.prompt)
+        XCTAssertNotNil(snapshot.conversation?.reply)
+        XCTAssertEqual(snapshot.latestTool?.name, "Read")
+        XCTAssertLessThan(try JSONEncoder().encode(snapshot).count, 4096)
+        XCTAssertNil(store.islandSnapshot(selection: selection, preferences: hide).conversation)
+        XCTAssertNil(store.islandSnapshot(selection: .appearance, preferences: show).conversation)
+        XCTAssertNil(store.islandSnapshot(selection: .usage(fromPage: 0), preferences: show).conversation)
+
+        store.recordAssistantMessages((0..<3).map {
+            .init(id: "history-\($0)", text: String(repeating: "\u{0001}", count: 200),
+                  timestamp: .now.addingTimeInterval(Double($0)))
+        }, for: session.sessionKey)
+        let history = NotchiIslandSnapshot.Selection.session(session.islandID, fromPage: 0, activityPage: 0)
+        let historySnapshot = store.islandSnapshot(selection: history, preferences: show)
+        XCTAssertEqual(historySnapshot.activity?.rows.count, 3)
+        XCTAssertLessThan(try JSONEncoder().encode(historySnapshot).count, 4096)
+        XCTAssertTrue(store.islandSnapshot(selection: history, preferences: hide).activity?.rows.allSatisfy { $0.text == nil } == true)
+    }
+
+    func testNativeIslandKeepsOnlyTheMatchingRingAfterTheLastSessionEnds() {
+        let store = SessionStore.shared
+        let codex = CodexUsageService.shared
+        let previousUsage = codex.currentUsage
+        let previousProvider = AppSettings.lastUsedAgentProvider
+        defer {
+            codex.currentUsage = previousUsage
+            AppSettings.lastUsedAgentProvider = previousProvider
+        }
+        AppSettings.lastUsedAgentProvider = .codex
+        codex.currentUsage = QuotaPeriod(utilization: 42, resetDate: nil)
+        var preferences = NotchiIslandSnapshot.Appearance(
+            left: .ring, right: .latest, showsUsage: true, showsConversation: false, usageTrackingEnabled: true
+        )
+        let session = store.process(makeEvent(
+            sessionId: "ring-mascot", provider: .codex, event: .userPromptSubmitted, status: "processing"
+        ))
+        let active = store.islandSnapshot(selection: .overview(page: 0), preferences: preferences)
+        XCTAssertEqual(active.leading, .ring(provider: .codex, percent: 42, stale: codex.isUsageStale))
+        XCTAssertEqual(active.trailing?.route, .session(session.islandID))
+        XCTAssertEqual(active.compactRoute, .sessions())
+
+        store.dismissSession(session.sessionKey)
+        let ringOnly = store.islandSnapshot(selection: .overview(page: 0), preferences: preferences)
+        XCTAssertEqual(ringOnly.sessionCount, 0)
+        XCTAssertNil(ringOnly.trailing)
+        XCTAssertTrue(ringOnly.canPresent)
+        XCTAssertEqual(ringOnly.compactRoute, .usage(provider: .codex))
+        XCTAssertEqual(ringOnly.quotas?.map(\.provider), ["Codex"])
+        XCTAssertEqual(ringOnly.quotas?.first?.current, 42)
+        preferences.usageTrackingEnabled = false
+        XCTAssertFalse(store.islandSnapshot(selection: .overview(page: 0), preferences: preferences).canPresent)
+        let dashboard = store.islandSnapshot(selection: .usage(fromPage: 0, provider: .codex), preferences: preferences)
+        XCTAssertTrue(dashboard.keepsActivity)
+        XCTAssertEqual(dashboard.usage?.periods.first?.percent, 42)
+
+        let hidden = NotchiIslandSnapshot.Appearance(left: .ring, right: .latest, showsUsage: false, showsConversation: false)
+        XCTAssertFalse(store.islandSnapshot(selection: .overview(page: 0), preferences: hidden).keepsActivity)
+        let appearance = store.islandSnapshot(selection: .appearance, preferences: hidden)
+        XCTAssertFalse(appearance.canPresent)
+        XCTAssertTrue(appearance.keepsActivity)
+    }
+
+    func testNativeIslandCanShowASeparateMascotForEachSelectedProvider() {
+        let store = SessionStore.shared
+        let claude = store.process(makeEvent(
+            sessionId: "left-mascot", provider: .claude, event: .userPromptSubmitted, status: "processing"
+        ))
+        let codex = store.process(makeEvent(
+            sessionId: "right-mascot", provider: .codex, event: .sessionStarted, status: "waiting_for_input"
+        ))
+        let slots = NotchiIslandSnapshot.Appearance(left: .claude, right: .codex, showsUsage: true, showsConversation: false)
+        let snapshot = store.islandSnapshot(selection: .overview(page: 0), preferences: slots)
+        XCTAssertEqual(snapshot.leading?.route, .session(claude.islandID))
+        XCTAssertEqual(snapshot.trailing?.route, .session(codex.islandID))
+        XCTAssertEqual(snapshot.minimal, snapshot.trailing)
+    }
+
+    func testNativeIslandUsageDefaultsToSelectedSessionRatherThanThePinnedSlot() {
+        let store = SessionStore.shared
+        let claude = store.process(makeEvent(
+            sessionId: "pinned-claude", provider: .claude, event: .userPromptSubmitted, status: "processing"
+        ))
+        let codex = store.process(makeEvent(
+            sessionId: "selected-codex", provider: .codex, event: .sessionStarted, status: "waiting_for_input"
+        ))
+        store.selectSession(codex.sessionKey)
+        let slots = NotchiIslandSnapshot.Appearance(left: .claude, right: .ring, showsUsage: true, showsConversation: false)
+        let snapshot = store.islandSnapshot(selection: .overview(page: 0), preferences: slots)
+        XCTAssertEqual(snapshot.leading?.route, .session(claude.islandID))
+        XCTAssertEqual(snapshot.usageProvider, .codex)
+    }
+
+    func testNativeIslandClaudeRingLinksToTheAccountItDisplays() {
+        let slot = NotchiIslandSnapshot.CompactSlot.ring(
+            provider: .claude, percent: 42, stale: false, account: "123abc"
+        )
+        let route = NotchiIslandRoute.usage(provider: .claude, account: "123abc")
+        XCTAssertEqual(slot.route, route)
+        XCTAssertEqual(NotchiIslandRoute(url: slot.route.url), route)
+    }
+
+    func testNativeIslandRouteDoesNotTargetARevivedSessionWithTheSameProviderID() {
+        let store = SessionStore.shared
+        let event = makeEvent(sessionId: "island-route", event: .userPromptSubmitted, status: "processing")
+        let session = store.process(event)
+        let route = NotchiIslandRoute.session(session.islandID)
+        XCTAssertEqual(NotchiIslandRoute(url: route.url), route)
+        for destination: NotchiIslandRoute in [
+            .sessions(), .sessions(page: 9), .usage(), .usage(fromPage: 3, provider: .codex),
+            .appearance, .slots(.left), .slots(.right), .openAgent(session.islandID),
+            .session(session.islandID, fromPage: 5, activityPage: 2),
+            .usage(fromPage: 3, provider: .claude, account: "01234abcd", day: 1_795_996_800),
+            .usage(account: NotchiIslandUsage.splitClaudeAccountsID, day: 1_795_996_800, accountPage: 2),
+            .usageFromSettings, .showActivity(false), .showActivity(true),
+            .settings(.accountColors, target: "01234abcd"), .settings(.soundDetails, target: session.islandID.uuidString), .close,
+        ] {
+            XCTAssertEqual(NotchiIslandRoute(url: destination.url), destination)
+        }
+        XCTAssertNil(NotchiIslandRoute(url: URL(string: "notchi-island://session/not-a-uuid")!))
+        XCTAssertTrue(store.session(islandID: session.islandID) === session)
+
+        store.dismissSession(session.sessionKey)
+        let revived = store.process(event)
+        XCTAssertNil(store.session(islandID: session.islandID))
+        XCTAssertNotEqual(revived.islandID, session.islandID)
+    }
+
+    func testNativeIslandLocalActionsRequireCurrentTokenAndVisibleControl() throws {
+        let store = SessionStore.shared
+        let token = UUID()
+        let change = NotchiIslandSettings.Change(setting: .mute, value: "true")
+        let link = NotchiIslandActionLink(token: token, change: change)
+        let decoded = try XCTUnwrap(NotchiIslandActionLink(url: link.url))
+        XCTAssertEqual(decoded.change, change)
+        XCTAssertFalse(decoded.requiresAuthentication)
+        XCTAssertNil(NotchiIslandRoute(url: link.url))
+        XCTAssertNil(NotchiIslandActionLink(url: try XCTUnwrap(URL(string: link.url.absoluteString + "&value=false"))))
+
+        var snapshot = store.islandSnapshot
+        XCTAssertFalse(decoded.isAllowed(token: token, in: snapshot))
+        snapshot.settings = .init(page: .general, index: 0, pageCount: 1,
+                                  rows: [.init(id: "mute", title: "Mute", change: change)])
+        XCTAssertTrue(decoded.isAllowed(token: token, in: snapshot))
+        XCTAssertFalse(decoded.isAllowed(token: UUID(), in: snapshot))
+        XCTAssertFalse(decoded.isAllowed(token: nil, in: snapshot))
+        XCTAssertFalse(NotchiIslandActionLink(token: token, change: .init(setting: .mute, value: "false"))
+            .isAllowed(token: token, in: snapshot))
+
+        let slot = NotchiIslandActionLink(token: token, change: .init(setting: .notchSlot, value: "codex", target: "left"))
+        XCTAssertEqual(NotchiIslandActionLink(url: slot.url)?.change, slot.change)
+        XCTAssertTrue(slot.isAllowed(token: token, in: store.islandSnapshot(selection: .slots(.left))))
+        XCTAssertFalse(slot.isAllowed(token: token, in: store.islandSnapshot(selection: .slots(.right))))
+
+        let session = store.process(makeEvent(sessionId: "island-action", event: .userPromptSubmitted, status: "processing"))
+        let selection = NotchiIslandSnapshot.Selection.session(session.islandID, fromPage: 0)
+        let remove = NotchiIslandActionLink(token: token, change: .init(setting: .dismissSession, value: "",
+                                                                      target: session.islandID.uuidString))
+        XCTAssertTrue(remove.requiresAuthentication)
+        XCTAssertTrue(remove.isAllowed(token: token, in: store.islandSnapshot(selection: selection)))
+        XCTAssertFalse(remove.isAllowed(token: token, in: store.islandSnapshot))
+        store.dismissSession(session.sessionKey)
+        XCTAssertFalse(remove.isAllowed(token: token, in: store.islandSnapshot(selection: selection)))
+
+        for setting: NotchiIslandSettings.Setting in [.showConversation, .provider, .account, .deleteSound, .terminate] {
+            XCTAssertTrue(NotchiIslandActionLink(token: token, change: .init(setting: setting, value: ""))
+                .requiresAuthentication)
+        }
+    }
+
+    func testNativeIslandClaudeSelectionNeverFallsBackToADisabledAccount() {
+        func account(_ name: String, isDefault: Bool = false) -> ClaudeAccount {
+            let directory = URL(fileURLWithPath: "/tmp/\(name)", isDirectory: true)
+            return .init(key: directory.path, directory: directory, isDefault: isDefault, name: name,
+                         color: .orange, isNotchiEnabled: !isDefault)
+        }
+        let disabledDefault = account("default", isDefault: true)
+        let personal = account("personal")
+        let work = account("work")
+        XCTAssertEqual(SessionStore.islandClaudeAccount(in: [work], requestedID: "all", sessionAccountID: nil), work)
+        XCTAssertEqual(SessionStore.islandClaudeAccount(in: [work], requestedID: disabledDefault.nativeIslandID, sessionAccountID: nil), work)
+        XCTAssertEqual(SessionStore.islandClaudeAccount(in: [personal, work], requestedID: nil, sessionAccountID: work.nativeIslandID), work)
+        XCTAssertNil(SessionStore.islandClaudeAccount(in: [personal, work], requestedID: "all", sessionAccountID: work.nativeIslandID))
+    }
+
+    func testNativeIslandUsagePreservesSelectedDateAndPartialCombinedTotals() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(secondsFromGMT: 0))
+        let first = Date(timeIntervalSince1970: 1_795_996_800)
+        let second = try XCTUnwrap(calendar.date(byAdding: .day, value: 1, to: first))
+        let third = try XCTUnwrap(calendar.date(byAdding: .day, value: 1, to: second))
+        let claudeDay = DailyCostReport.dayKey(first, calendar: calendar)
+        let codexDay = DailyCostReport.dayKey(second, calendar: calendar)
+        let claudeAccounts: [DayModelBuckets] = [
+            [claudeDay: ["claude-one": .init(input: 20, costNanos: 2_000_000_000, requestCount: 1, pricedCount: 1)]],
+            [claudeDay: ["claude-unknown": .init(input: 100, requestCount: 1)]],
+        ]
+        let sources: [(CostProvider, DayModelBuckets)] = [
+            (.claude, DailyCostReport.merged(claudeAccounts)),
+            (.codex, [codexDay: ["codex-one": .init(input: 30, costNanos: 3_000_000_000, requestCount: 1, pricedCount: 1)]]),
+        ]
+        let report = DailyCostReport.combinedAcrossProviders(sources, windowStart: first, today: second, calendar: calendar)
+        let selection = NotchiIslandUsage.Cost.dayID(second)
+        let series = Dictionary(uniqueKeysWithValues: CostProvider.allCases.enumerated().map { ($0.element.rawValue, $0.offset) })
+        let value = NotchiIslandUsage.Cost(report: report, day: selection, series: series)
+        XCTAssertEqual(value.windowUSD, 5)
+        XCTAssertEqual(value.windowTokens, 150)
+        XCTAssertEqual(value.dayID(at: 1, calendar: calendar), selection)
+        XCTAssertEqual(value.selectedDay?.index, 1)
+        XCTAssertEqual(value.selectedDay?.costUSD, 3)
+        XCTAssertEqual(value.selectedDay?.partial, false)
+        XCTAssertTrue(value.partial)
+        XCTAssertEqual(value.bars, [[67, 0, 0], [0, 100, 0]])
+
+        let rolled = DailyCostReport.combinedAcrossProviders(sources, windowStart: second, today: third, calendar: calendar)
+        let next = NotchiIslandUsage.Cost(report: rolled, day: selection)
+        XCTAssertEqual(next.selectedDay?.index, 0)
+        XCTAssertEqual(next.selectedDay?.date, second)
+    }
+
+    func testNativeIslandClaudeExtraUsageKeepsTheAmountsAndClampsTheMeter() {
+        let service = ClaudeUsageService.shared
+        let previous = service.currentExtraUsage
+        defer { service.currentExtraUsage = previous }
+        service.currentExtraUsage = ExtraUsage(isEnabled: true, monthlyLimit: 2_000, usedCredits: 2_400, utilization: nil)
+        let usage = SessionStore.shared.islandUsage(for: nil, provider: .claude, account: nil, day: nil)
+        XCTAssertEqual(usage.extraUsedUSD, 24)
+        XCTAssertEqual(usage.extraLimitUSD, 20)
+        XCTAssertEqual(usage.extraPercent, 100)
+    }
+
+    func testNativeIslandKeepsClaudeConnectionPageWhenOnlyCodexHasQuota() {
+        let stored = CodexUsageService.shared.currentUsage
+        let usageEnabled = AppSettings.isUsageEnabled
+        defer {
+            CodexUsageService.shared.currentUsage = stored
+            AppSettings.isUsageEnabled = usageEnabled
+        }
+        CodexUsageService.shared.currentUsage = .init(utilization: 42, resetDate: nil)
+        AppSettings.isUsageEnabled = true
+        let store = SessionStore.shared
+
+        let codex = store.islandUsage(for: nil, provider: .codex, account: nil, day: nil)
+        XCTAssertTrue(codex.providers.contains(.claude))
+        XCTAssertEqual(codex.periods.first?.percent, 42)
+        let claude = store.islandUsage(for: nil, provider: .claude, account: nil, day: nil)
+        XCTAssertEqual(claude.provider, .claude)
+        XCTAssertEqual(claude.claudeConnection?.action?.setting, .connectUsage)
+        let devin = SessionData(sessionId: "devin-without-usage", provider: .devin, cwd: "/tmp")
+        let generic = store.islandUsage(for: devin, provider: nil, account: nil, day: nil)
+        XCTAssertEqual(generic.provider, .codex)
+    }
+
+    func testNativeIslandClaudeConnectionUsesTheSelectedAccountAndHidesActionsWhileLoading() {
+        let service = ClaudeUsageService(dependencies: .live)
+        let accountID = "test-claude-account"
+        service.error = "Claude authentication needs attention."
+        service.recoveryAction = .reconnect
+        let reconnect = SessionStore.islandClaudeConnection(service, accountID: accountID)
+        XCTAssertEqual(reconnect?.message, service.error)
+        XCTAssertEqual(reconnect?.action, .init(setting: .connectUsage, value: "", target: accountID))
+
+        service.error = nil
+        service.statusMessage = "Stale usage"
+        service.recoveryAction = .retry
+        let retry = SessionStore.islandClaudeConnection(service, accountID: accountID)
+        XCTAssertEqual(retry?.message, service.statusMessage)
+        XCTAssertEqual(retry?.action, .init(setting: .retryUsage, value: "", target: accountID))
+
+        service.recoveryAction = .waitForClaudeCode
+        let wait = SessionStore.islandClaudeConnection(service, accountID: accountID)
+        XCTAssertEqual(wait?.message, service.statusMessage)
+        XCTAssertNil(wait?.action)
+
+        service.isLoading = true
+        let loading = SessionStore.islandClaudeConnection(service, accountID: accountID)
+        XCTAssertNotNil(loading?.message)
+        XCTAssertNil(loading?.action)
+    }
+
+    #if canImport(ActivityKit, _version: 313.3.7)
+    @available(macOS 27.3, *)
+    func testNativeIslandUsageKeepsTheChartAndBreakdownWhenSubtitlesExceedTheBudget() throws {
+        let model = String(repeating: "\u{0001}", count: 32)
+        let providers = AgentProvider.allCases
+        let colors = ClaudeAccountColor.allCases.map(\.rawValue)
+        let palette = colors + [AgentProvider.codex.rawValue, AgentProvider.devin.rawValue]
+        let balances = providers.map {
+            NotchiIslandUsage.ProviderTotal(id: $0, costUSD: 12_345.67, tokens: 1_234_567, topModel: model)
+        }
+        let totals = (0..<3).map {
+            NotchiIslandUsage.AccountBreakdown.Total(
+                id: String(repeating: "\($0 + 1)", count: 64), title: String(repeating: "\u{1F680}", count: 28),
+                tint: colors[$0], costUSD: 67_890.12, tokens: 7_654_321, topModel: model
+            )
+        }
+        let date = Date(timeIntervalSince1970: 1_795_996_800)
+        let cost = NotchiIslandUsage.Cost(
+            todayUSD: 110.29, todayTokens: 1_234_567, windowUSD: 12_345.67, windowTokens: 7_654_321,
+            topModel: model, partial: true, firstDay: date,
+            bars: Array(repeating: Array(repeating: 12, count: palette.count), count: 30),
+            selectedDay: .init(index: 0, date: date, costUSD: 78.12, tokens: 648_128, topModel: model, partial: true)
+        )
+        let store = SessionStore.shared
+        for provider in [AgentProvider.claude, .codex] {
+            _ = store.process(makeEvent(sessionId: "island-\(provider.rawValue)", provider: provider,
+                                        event: .userPromptSubmitted, status: "processing"))
+        }
+        let prefs = NotchiIslandSnapshot.Appearance(left: .claude, right: .codex, showsUsage: true, showsConversation: false)
+        var snapshot = store.islandSnapshot(selection: .usage(fromPage: 0), preferences: prefs)
+        snapshot.usageReturnsToSettings = true
+        snapshot.usage = .init(
+            provider: nil, providers: providers, hasCombined: true, account: nil, cost: cost,
+            isScanning: false, periods: [], extraUsedUSD: nil, extraLimitUSD: nil, extraRemainingUSD: nil,
+            noSpendingCap: false, stalePlan: false, planName: nil, providerTotals: balances, chartPalette: palette,
+            canSplitClaudeAccounts: true, accountBreakdown: .init(page: 1, pageCount: 2, totals: totals)
+        )
+        let attributes = NotchiActivityAttributes(supportsActions: true)
+        var normal = snapshot
+        normal.usage?.accountBreakdown = nil
+        XCTAssertTrue(attributes.fitsContentBudget(normal))
+        XCTAssertEqual(attributes.fittingContent(normal), normal)
+        XCTAssertFalse(attributes.fitsContentBudget(snapshot))
+        let fitted = try XCTUnwrap(attributes.fittingContent(snapshot))
+        XCTAssertTrue(attributes.fitsContentBudget(fitted))
+        XCTAssertEqual(fitted.leading, snapshot.leading)
+        XCTAssertEqual(fitted.trailing, snapshot.trailing)
+        XCTAssertEqual(fitted.usageReturnsToSettings, true)
+        XCTAssertEqual(fitted.usage?.cost, cost)
+        XCTAssertEqual(fitted.usage?.chartPalette, palette)
+        XCTAssertEqual(fitted.usage?.routeAccount, NotchiIslandUsage.splitClaudeAccountsID)
+        XCTAssertEqual(fitted.usage?.accountBreakdown?.page, 1)
+        XCTAssertEqual(fitted.usage?.accountBreakdown?.totals.map(\.id), totals.map(\.id))
+        XCTAssertEqual(fitted.usage?.accountBreakdown?.totals.map(\.costUSD), totals.map(\.costUSD))
+        XCTAssertTrue(fitted.usage?.accountBreakdown?.totals.allSatisfy { $0.topModel == nil } == true)
+        XCTAssertEqual(fitted.usage?.providerTotals?.map(\.costUSD), balances.map(\.costUSD))
+        XCTAssertTrue(fitted.usage?.providerTotals?.allSatisfy { $0.topModel == nil } == true)
+        XCTAssertEqual(attributes.fittingContent(fitted), fitted)
+    }
+    #endif
+
+    func testNativeIslandCanRouteSettingsWithoutAVisibleSessionOrQuota() {
+        let prefs = NotchiIslandSnapshot.Appearance(left: .nothing, right: .nothing, showsUsage: false, showsConversation: false)
+        let store = SessionStore.shared
+        var snapshot = store.islandSnapshot(selection: .settings(.root, index: 0), preferences: prefs)
+        snapshot.settings = NotchiIslandPreferences().snapshot(page: .root, index: 0, appearance: prefs)
+        XCTAssertFalse(snapshot.canPresent)
+        XCTAssertTrue(snapshot.keepsActivity)
+        XCTAssertEqual(snapshot.compactRoute, .settings())
+        XCTAssertEqual(snapshot.settings?.rows.count, 5)
+        XCTAssertNil(snapshot.conversation)
+
+        let slots = store.islandSnapshot(selection: .slots(.left), preferences: prefs)
+        XCTAssertFalse(slots.canPresent)
+        XCTAssertTrue(slots.keepsActivity)
+        XCTAssertEqual(slots.compactRoute, .slots(.left))
+    }
+
+    func testNativeIslandManualEmptyStartIsTransientAndEndsAfterRealContentDisappears() {
+        let store = SessionStore.shared
+        let prefs = NotchiIslandSnapshot.Appearance(left: .nothing, right: .nothing, showsUsage: false, showsConversation: false)
+        let empty = store.islandSnapshot(selection: .overview(page: 0), preferences: prefs)
+        XCTAssertFalse(empty.canPresent)
+        XCTAssertFalse(empty.keepsActivity)
+        var preview = IslandActivityLifetime(startingWith: empty)
+        XCTAssertTrue(preview.isTransient)
+        XCTAssertTrue(preview.keepsActivity(for: empty))
+
+        let session = store.process(makeEvent(sessionId: "manual-empty", event: .userPromptSubmitted, status: "processing"))
+        let populated = store.islandSnapshot(selection: .overview(page: 0), preferences: prefs)
+        var standard = IslandActivityLifetime(startingWith: populated)
+        XCTAssertFalse(standard.isTransient)
+        XCTAssertTrue(preview.keepsActivity(for: populated))
+        XCTAssertTrue(standard.keepsActivity(for: populated))
+
+        store.dismissSession(session.sessionKey)
+        let cleared = store.islandSnapshot(selection: .overview(page: 0), preferences: prefs)
+        XCTAssertFalse(preview.keepsActivity(for: cleared))
+        XCTAssertFalse(standard.keepsActivity(for: cleared))
+    }
+
+    func testNativeIslandDisplayOptionsReflectPreferencesAndLinkToTheDashboard() {
+        let preferences = NotchiIslandSnapshot.Appearance(
+            left: .ring, right: .latest, showsUsage: true, showsConversation: false,
+            showsScene: false, showsIdleSprite: true, showsGit: true, usagePeriod: "weekly", panelSize: "large"
+        )
+        let settings = NotchiIslandPreferences()
+        let display = settings.snapshot(page: .displayOptions, index: 0, appearance: preferences)
+        XCTAssertEqual(display.rows.compactMap(\.change?.setting), [.showTerrain, .showIdleSprite, .showGit, .showConversation, .showUsage])
+        XCTAssertEqual(display.rows.compactMap(\.selected), [false, true, true, false, true])
+        let usagePeriod = settings.snapshot(page: .usagePeriod, index: 0, appearance: preferences)
+        XCTAssertEqual(usagePeriod.rows.first(where: { $0.selected == true })?.change?.value, "weekly")
+        let root = settings.snapshot(page: .root, index: 0, appearance: preferences)
+        XCTAssertTrue(root.rows.contains { $0.link == NotchiIslandRoute.usageFromSettings.url })
+        let sizes = settings.snapshot(page: .panelSize, index: 0, appearance: preferences)
+        XCTAssertEqual(sizes.rows.first(where: { $0.selected == true })?.change?.value, ExpandedPanelScale.large.rawValue)
+        XCTAssertEqual(SessionStore.shared.islandSnapshot(selection: .appearance, preferences: preferences).largeContent, true)
+    }
+
+    func testNativeIslandCountsIdleSessionsUntilTheyEndOrAreDismissed() {
+        let store = SessionStore.shared
+        XCTAssertEqual(store.islandSnapshot.sessionCount, 0)
+        _ = store.process(makeEvent(sessionId: "first", event: .userPromptSubmitted, status: "processing"))
+        XCTAssertEqual(store.islandSnapshot.sessionCount, 1)
+        let second = store.process(makeEvent(
+            sessionId: "second",
+            provider: .codex,
+            event: .userPromptSubmitted,
+            status: "processing"
+        ))
+        XCTAssertEqual(store.islandSnapshot.sessionCount, 2)
+
+        _ = store.process(makeEvent(sessionId: "first", event: .stop, status: "waiting_for_input"))
+        XCTAssertEqual(store.islandSnapshot.sessionCount, 2)
+        store.dismissSession(second.sessionKey)
+        XCTAssertEqual(store.islandSnapshot.sessionCount, 1)
+        XCTAssertEqual(store.islandSnapshot.phase, .idle)
+
+        _ = store.process(makeEvent(sessionId: "first", event: .sessionEnded, status: "ended"))
+        XCTAssertEqual(store.islandSnapshot.sessionCount, 0)
+    }
+
     func testProcessingACodexEventRecordsCodexAsTheLastUsedProvider() {
         let expectedProviders: [AgentProvider] = [.codex]
         var recordedProviders: [AgentProvider] = []
@@ -1381,6 +1988,43 @@ final class SessionStoreTests: XCTestCase {
         XCTAssertEqual(session.task, .working)
     }
 
+    func testStalePermissionControlCannotAnswerReplacementRequest() {
+        let store = SessionStore.shared
+        let broker = HookInteractionResponseBroker.shared
+        let oldID = UUID().uuidString
+        let newID = UUID().uuidString
+        let sessionId = "replaced-permission-\(UUID().uuidString)"
+
+        func permission(_ id: String) -> HookEvent {
+            makeEvent(
+                sessionId: sessionId,
+                event: .permissionRequest,
+                status: "waiting_for_input",
+                tool: "Bash",
+                toolInput: ["command": AnyCodable("true")],
+                interactionRequestId: id
+            )
+        }
+
+        let session = store.process(permission(oldID))
+        broker.registerRequest(newID)
+        defer { _ = broker.waitForResponse(requestId: newID, timeout: 0) }
+        _ = store.process(permission(newID))
+
+        XCTAssertFalse(store.answerPendingQuestions(
+            in: session.sessionKey,
+            selectedOptionIndexesByQuestion: [0: 0],
+            matchingRequestID: oldID
+        ))
+        XCTAssertEqual(session.pendingQuestionResponseContext?.requestId, newID)
+        XCTAssertTrue(store.answerPendingQuestions(
+            in: session.sessionKey,
+            selectedOptionIndexesByQuestion: [0: 1],
+            matchingRequestID: newID
+        ))
+        XCTAssertTrue(session.pendingQuestions.isEmpty)
+    }
+
     func testAnswerPermissionRequestCanSubmitRememberedAllowResponse() async throws {
         let store = SessionStore.shared
         let sessionId = "permission-request-remember-\(UUID().uuidString)"
@@ -1942,7 +2586,7 @@ final class SessionStoreTests: XCTestCase {
 
         XCTAssertEqual(
             query,
-            "SELECT id, rollout_path, hex(title), archived FROM threads " +
+            "SELECT id, rollout_path, hex(title), archived, hex(name) FROM threads " +
                 "WHERE rollout_path IN ('/tmp/it''s-rollout-\(threadId).jsonl') OR id IN ('\(threadId)');"
         )
     }
@@ -1952,7 +2596,7 @@ final class SessionStoreTests: XCTestCase {
 
         XCTAssertEqual(
             query,
-            "SELECT id, rollout_path, hex(title), archived FROM threads " +
+            "SELECT id, rollout_path, hex(title), archived, hex(name) FROM threads " +
                 "WHERE rollout_path IN ('/tmp/rollout.jsonl');"
         )
     }
@@ -1968,7 +2612,7 @@ final class SessionStoreTests: XCTestCase {
 
         XCTAssertEqual(
             query,
-            "SELECT id, rollout_path, hex(title), archived FROM threads " +
+            "SELECT id, rollout_path, hex(title), archived, hex(name) FROM threads " +
                 "WHERE rollout_path IN ('/tmp/rollout-\(threadId).jsonl', '/tmp/plain-rollout.jsonl') " +
                 "OR id IN ('\(threadId)');"
         )
@@ -1993,6 +2637,32 @@ final class SessionStoreTests: XCTestCase {
             reviewPath: CodexThreadMetadata(title: "Review", archived: false),
             archivedPath: CodexThreadMetadata(title: "Archived", archived: true),
         ])
+    }
+
+    func testCodexThreadMetadataReadsDisplayNameAndSupportsTheOlderSchema() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let database = folder.appendingPathComponent("state.sqlite")
+        let transcript = "/tmp/example-rollout.jsonl"
+        let create = """
+            CREATE TABLE threads (id TEXT, rollout_path TEXT, title TEXT, archived INTEGER);
+            INSERT INTO threads VALUES ('test', '\(transcript)', 'First message', 0);
+            SELECT id FROM threads;
+            """
+        XCTAssertEqual(CodexFileSystem.runSQLite(query: create, databasePath: database.path), "test")
+        let old = CodexThreadMetadataResolver.metadata(forTranscriptPaths: [transcript], databaseURL: database)
+        XCTAssertEqual(old[transcript], .init(title: "First message", archived: false))
+
+        let name = "A name with 'quotes' \u{56DE}\u{8BDD}"
+        let rename = """
+            ALTER TABLE threads ADD COLUMN name TEXT;
+            UPDATE threads SET name = ' A name with ''quotes'' \u{56DE}\u{8BDD} ';
+            SELECT id FROM threads;
+            """
+        XCTAssertEqual(CodexFileSystem.runSQLite(query: rename, databasePath: database.path), "test")
+        let named = CodexThreadMetadataResolver.metadata(forTranscriptPaths: [transcript], databaseURL: database)
+        XCTAssertEqual(named[transcript], .init(title: "First message", archived: false, name: name))
     }
 
     func testRefreshCodexThreadMetadataResolvesAllSessionsInOneBatch() {

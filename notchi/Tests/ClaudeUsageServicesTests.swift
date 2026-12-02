@@ -16,12 +16,16 @@ final class ClaudeUsageServicesTests: XCTestCase {
     private var defaultService: ClaudeUsageService!
     private var createdAccounts: [ClaudeUsageAccount] = []
     private var credentialReads: [ClaudeUsageAccount] = []
+    private var defaultCredentialReads = 0
+    private var usageEnabled = false
 
     private func makeRegistry(isUsageEnabled: Bool = false) -> ClaudeUsageServices {
-        defaultService = ClaudeUsageService(dependencies: Self.inertDependencies())
+        usageEnabled = isUsageEnabled
+        defaultService = ClaudeUsageService(dependencies: Self.inertDependencies { [unowned self] in defaultCredentialReads += 1 })
         return ClaudeUsageServices(
             defaultService: defaultService,
-            isUsageEnabled: { isUsageEnabled },
+            isUsageEnabled: { [unowned self] in usageEnabled },
+            enableUsage: { [unowned self] in usageEnabled = true },
             makeService: { [unowned self] account in
                 createdAccounts.append(account)
                 return ClaudeUsageService(dependencies: Self.inertDependencies { [unowned self] in credentialReads.append(account) })
@@ -171,6 +175,18 @@ final class ClaudeUsageServicesTests: XCTestCase {
         await settle()
 
         XCTAssertEqual(Set(credentialReads), [Self.workAccount, Self.personalAccount])
+    }
+
+    func testConnectingAnAlternateAccountEnablesUsageWithoutConnectingTheOthers() async {
+        let registry = makeRegistry()
+        registry.sync(with: [.default, Self.workAccount, Self.personalAccount])
+
+        registry.connectAndStartPolling(for: Self.workAccount)
+        await settle()
+
+        XCTAssertTrue(usageEnabled)
+        XCTAssertEqual(credentialReads, [Self.workAccount])
+        XCTAssertEqual(defaultCredentialReads, 0)
     }
 
     func testSyncingTheSameAccountsAgainCreatesNoNewServices() {

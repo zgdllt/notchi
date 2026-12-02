@@ -8,6 +8,21 @@
 
 /* Begin PBXBuildFile section */
 		47C923A02F2CFA1F00EA1E18 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 47C923A12F2CFA1F00EA1E18 /* Sparkle */; };
+		BA1500000000000000000001 /* NotchiIslandWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA1500000000000000000002 /* NotchiIslandWidget.swift */; };
+		BA1500000000000000000003 /* NotchiIslandSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA1500000000000000000004 /* NotchiIslandSnapshot.swift */; };
+		BA1500000000000000000005 /* NotchiIslandWidget.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = BA1500000000000000000006 /* NotchiIslandWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		BA1500000000000000000012 /* NotchiIslandMascot.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA1500000000000000000013 /* NotchiIslandMascot.swift */; };
+		BA1500000000000000000014 /* NotchiIslandNavigationIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA1500000000000000000015 /* NotchiIslandNavigationIntent.swift */; };
+		BA1500000000000000000016 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BA1500000000000000000017 /* Assets.xcassets */; };
+		BA1500000000000000000019 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = BA150000000000000000001A /* Localizable.xcstrings */; };
+		BA150000000000000000001B /* UsageRingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA150000000000000000001C /* UsageRingView.swift */; };
+		BA150000000000000000001D /* TerminalColors.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA150000000000000000001E /* TerminalColors.swift */; };
+		BA150000000000000000001F /* AgentProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA1500000000000000000020 /* AgentProvider.swift */; };
+		BA1500000000000000000021 /* NotchSlotContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA1500000000000000000022 /* NotchSlotContent.swift */; };
+		BA1500000000000000000023 /* IslandUsagePanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA1500000000000000000024 /* IslandUsagePanel.swift */; };
+		BA1500000000000000000025 /* IslandSettingsPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA1500000000000000000026 /* IslandSettingsPanel.swift */; };
+		BA1500000000000000000027 /* NotchiIslandUsage.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA1500000000000000000028 /* NotchiIslandUsage.swift */; };
+		BA1500000000000000000029 /* NotchiIslandSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA150000000000000000002A /* NotchiIslandSettings.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -18,11 +33,49 @@
 			remoteGlobalIDString = 47C922812F2CFA1F00EA1E18;
 			remoteInfo = notchi;
 		};
+		BA1500000000000000000007 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 47C9227A2F2CFA1F00EA1E18 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = BA1500000000000000000008;
+			remoteInfo = NotchiIslandWidget;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		BA1500000000000000000009 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				BA1500000000000000000005 /* NotchiIslandWidget.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		47C922822F2CFA1F00EA1E18 /* notchi.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = notchi.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A11A00022F50000000EA1E18 /* Tests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = Tests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		BA1500000000000000000002 /* NotchiIslandWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchiIslandWidget.swift; sourceTree = "<group>"; };
+		BA1500000000000000000004 /* NotchiIslandSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NotchiIslandSnapshot.swift; path = notchi/Models/NotchiIslandSnapshot.swift; sourceTree = SOURCE_ROOT; };
+		BA1500000000000000000006 /* NotchiIslandWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = NotchiIslandWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		BA150000000000000000000A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		BA150000000000000000000B /* NotchiIslandWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = NotchiIslandWidget.entitlements; sourceTree = "<group>"; };
+		BA1500000000000000000013 /* NotchiIslandMascot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NotchiIslandMascot.swift; path = notchi/Views/Components/NotchiIslandMascot.swift; sourceTree = SOURCE_ROOT; };
+		BA1500000000000000000015 /* NotchiIslandNavigationIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NotchiIslandNavigationIntent.swift; path = notchi/Services/NotchiIslandNavigationIntent.swift; sourceTree = SOURCE_ROOT; };
+		BA1500000000000000000017 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = notchi/Assets.xcassets; sourceTree = SOURCE_ROOT; };
+		BA150000000000000000001A /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; name = Localizable.xcstrings; path = notchi/Localizable.xcstrings; sourceTree = SOURCE_ROOT; };
+		BA150000000000000000001C /* UsageRingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = UsageRingView.swift; path = notchi/Views/Components/UsageRingView.swift; sourceTree = SOURCE_ROOT; };
+		BA150000000000000000001E /* TerminalColors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TerminalColors.swift; path = notchi/UI/TerminalColors.swift; sourceTree = SOURCE_ROOT; };
+		BA1500000000000000000020 /* AgentProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AgentProvider.swift; path = notchi/Models/AgentProvider.swift; sourceTree = SOURCE_ROOT; };
+		BA1500000000000000000022 /* NotchSlotContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NotchSlotContent.swift; path = notchi/Models/NotchSlotContent.swift; sourceTree = SOURCE_ROOT; };
+		BA1500000000000000000024 /* IslandUsagePanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandUsagePanel.swift; sourceTree = "<group>"; };
+		BA1500000000000000000026 /* IslandSettingsPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandSettingsPanel.swift; sourceTree = "<group>"; };
+		BA1500000000000000000028 /* NotchiIslandUsage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NotchiIslandUsage.swift; path = notchi/Models/NotchiIslandUsage.swift; sourceTree = SOURCE_ROOT; };
+		BA150000000000000000002A /* NotchiIslandSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NotchiIslandSettings.swift; path = notchi/Models/NotchiIslandSettings.swift; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -61,6 +114,7 @@
 			isa = PBXGroup;
 			children = (
 				47C922842F2CFA1F00EA1E18 /* notchi */,
+				BA150000000000000000000C /* IslandWidget */,
 				A11A00012F50000000EA1E18 /* Tests */,
 				47C922832F2CFA1F00EA1E18 /* Products */,
 			);
@@ -70,9 +124,33 @@
 			isa = PBXGroup;
 			children = (
 				47C922822F2CFA1F00EA1E18 /* notchi.app */,
+				BA1500000000000000000006 /* NotchiIslandWidget.appex */,
 				A11A00022F50000000EA1E18 /* Tests.xctest */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		BA150000000000000000000C /* IslandWidget */ = {
+			isa = PBXGroup;
+			children = (
+				BA1500000000000000000002 /* NotchiIslandWidget.swift */,
+				BA1500000000000000000024 /* IslandUsagePanel.swift */,
+				BA1500000000000000000026 /* IslandSettingsPanel.swift */,
+				BA1500000000000000000004 /* NotchiIslandSnapshot.swift */,
+				BA1500000000000000000028 /* NotchiIslandUsage.swift */,
+				BA150000000000000000002A /* NotchiIslandSettings.swift */,
+				BA1500000000000000000013 /* NotchiIslandMascot.swift */,
+				BA1500000000000000000015 /* NotchiIslandNavigationIntent.swift */,
+				BA150000000000000000001C /* UsageRingView.swift */,
+				BA150000000000000000001E /* TerminalColors.swift */,
+				BA1500000000000000000020 /* AgentProvider.swift */,
+				BA1500000000000000000022 /* NotchSlotContent.swift */,
+				BA1500000000000000000017 /* Assets.xcassets */,
+				BA150000000000000000001A /* Localizable.xcstrings */,
+				BA150000000000000000000A /* Info.plist */,
+				BA150000000000000000000B /* NotchiIslandWidget.entitlements */,
+			);
+			path = IslandWidget;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -85,10 +163,12 @@
 				47C9227E2F2CFA1F00EA1E18 /* Sources */,
 				47C9227F2F2CFA1F00EA1E18 /* Frameworks */,
 				47C922802F2CFA1F00EA1E18 /* Resources */,
+				BA1500000000000000000009 /* Embed App Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				BA150000000000000000000D /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				47C922842F2CFA1F00EA1E18 /* notchi */,
@@ -123,6 +203,22 @@
 			productName = Tests;
 			productReference = A11A00022F50000000EA1E18 /* Tests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		BA1500000000000000000008 /* NotchiIslandWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BA150000000000000000000E /* Build configuration list for PBXNativeTarget "NotchiIslandWidget" */;
+			buildPhases = (
+				BA150000000000000000000F /* Sources */,
+				BA1500000000000000000018 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = NotchiIslandWidget;
+			productName = NotchiIslandWidget;
+			productReference = BA1500000000000000000006 /* NotchiIslandWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -167,6 +263,7 @@
 			targets = (
 				47C922812F2CFA1F00EA1E18 /* notchi */,
 				A11A00032F50000000EA1E18 /* Tests */,
+				BA1500000000000000000008 /* NotchiIslandWidget */,
 			);
 		};
 /* End PBXProject section */
@@ -183,6 +280,15 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BA1500000000000000000018 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BA1500000000000000000016 /* Assets.xcassets in Resources */,
+				BA1500000000000000000019 /* Localizable.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -203,6 +309,25 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		BA150000000000000000000F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BA1500000000000000000001 /* NotchiIslandWidget.swift in Sources */,
+				BA1500000000000000000023 /* IslandUsagePanel.swift in Sources */,
+				BA1500000000000000000025 /* IslandSettingsPanel.swift in Sources */,
+				BA1500000000000000000003 /* NotchiIslandSnapshot.swift in Sources */,
+				BA1500000000000000000027 /* NotchiIslandUsage.swift in Sources */,
+				BA1500000000000000000029 /* NotchiIslandSettings.swift in Sources */,
+				BA1500000000000000000012 /* NotchiIslandMascot.swift in Sources */,
+				BA1500000000000000000014 /* NotchiIslandNavigationIntent.swift in Sources */,
+				BA150000000000000000001B /* UsageRingView.swift in Sources */,
+				BA150000000000000000001D /* TerminalColors.swift in Sources */,
+				BA150000000000000000001F /* AgentProvider.swift in Sources */,
+				BA1500000000000000000021 /* NotchSlotContent.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -210,6 +335,11 @@
 			isa = PBXTargetDependency;
 			target = 47C922812F2CFA1F00EA1E18 /* notchi */;
 			targetProxy = A11A00072F50000000EA1E18 /* PBXContainerItemProxy */;
+		};
+		BA150000000000000000000D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = BA1500000000000000000008 /* NotchiIslandWidget */;
+			targetProxy = BA1500000000000000000007 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -249,6 +379,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 22;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = SXT98GH5HN;
@@ -271,6 +402,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 1.3.2;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -317,6 +449,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 22;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = SXT98GH5HN;
@@ -333,6 +466,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 1.3.2;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				SDKROOT = macosx;
@@ -350,7 +484,6 @@
 				CODE_SIGN_ENTITLEMENTS = notchi/notchi.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 22;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = SXT98GH5HN;
 				ENABLE_APP_SANDBOX = NO;
@@ -365,7 +498,6 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.3.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.ruban.notchi;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -387,7 +519,6 @@
 				CODE_SIGN_ENTITLEMENTS = notchi/notchi.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 22;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = SXT98GH5HN;
 				ENABLE_APP_SANDBOX = NO;
@@ -402,7 +533,6 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.3.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.ruban.notchi;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -472,6 +602,44 @@
 			};
 			name = Release;
 		};
+		BA1500000000000000000010 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = IslandWidget/NotchiIslandWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = IslandWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Notchi;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ruban.notchi.island;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) NOTCHI_ISLAND_WIDGET";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		BA1500000000000000000011 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = IslandWidget/NotchiIslandWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = IslandWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Notchi;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ruban.notchi.island;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) NOTCHI_ISLAND_WIDGET";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -498,6 +666,15 @@
 			buildConfigurations = (
 				A11A00092F50000000EA1E18 /* Debug */,
 				A11A000A2F50000000EA1E18 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		BA150000000000000000000E /* Build configuration list for PBXNativeTarget "NotchiIslandWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BA1500000000000000000010 /* Debug */,
+				BA1500000000000000000011 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
