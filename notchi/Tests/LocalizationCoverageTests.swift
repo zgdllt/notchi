@@ -20,8 +20,8 @@ final class LocalizationCoverageTests: XCTestCase {
         // VoiceOver labels and tooltips for icon-only buttons and color swatches:
         "Orange", "Blue", "Green", "Purple", "Pink", "Teal",
         "Pin panel", "Unpin panel", "Mute", "Unmute", "Settings", "Close", "Show activity", "Hide activity",
-        "Remove session", "Rename", "Delete", "Save API key", "Use custom model",
-        "Previous question", "Next question", "Submit answer",
+        "Remove session", "Rename", "Delete", "Clear API key", "Use custom model",
+        "Previous question", "Next question", "Submit answer", "Reload usage",
         "Display Mode", "Classic Notch", "Native Island", "Start Island", "Retry Start Island",
         "Stop Island", "Live Activities Off", "Island Settings", "Island Usage", "Notchi: Needs Attention",
         "Show Conversation in Island", "Show Usage in Island", "Reconnect Claude Usage", "Installed Hooks",

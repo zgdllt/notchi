@@ -79,6 +79,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate, SP
             await ClaudeAccountStore.shared.refreshInBackground()
             await CodexUsageService.shared.startPolling()
             await DevinUsageService.shared.startPolling()
+            await DevinCloudService.shared.startPolling()
             await CostHistoryStore.shared.start()
             await CostHistoryStore.sharedCodex.start()
             await CostHistoryStore.sharedDevin.start()
@@ -113,6 +114,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate, SP
         ClaudeUsageServices.shared.stopPolling()
         CodexUsageService.shared.stopPolling()
         DevinUsageService.shared.stopPolling()
+        DevinCloudService.shared.stopPolling()
     }
 
     private func setClassicNotchVisible(_ visible: Bool) {
@@ -141,6 +143,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate, SP
 
         let panel = NotchPanel(frame: windowFrame(for: screen))
         let hostingView = NSHostingView(rootView: NotchContentView())
+        // The hosting view is pinned to the panel by constraints below; letting it also publish
+        // its SwiftUI content's ideal and maximum size as constraints makes every animation
+        // frame re-measure the whole notch view tree for Auto Layout.
+        hostingView.sizingOptions = []
+
         let hitTestView = NotchHitTestView()
         hitTestView.panelManager = NotchPanelManager.shared
         hitTestView.addSubview(hostingView)
